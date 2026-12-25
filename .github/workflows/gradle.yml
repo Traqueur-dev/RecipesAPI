@@ -21,6 +21,7 @@ jobs:
     uses: GroupeZ-dev/actions/.github/workflows/build.yml@main
     with:
       project-name: "RecipesAPI"
+      java-version: "21"
       publish: true
       publish-on-discord: false
       project-to-publish: "publish"
