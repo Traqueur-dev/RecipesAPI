@@ -4,7 +4,6 @@ import fr.traqueur.recipes.api.hook.Hook;
 import fr.traqueur.recipes.impl.PrepareCraftListener;
 import fr.traqueur.recipes.impl.domains.ItemRecipe;
 import fr.traqueur.recipes.impl.domains.recipes.RecipeBuilder;
-import fr.traqueur.recipes.impl.updater.Updater;
 import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
@@ -49,8 +48,6 @@ public final class RecipesAPI {
             Hook.HOOKS.stream()
                     .filter(Hook::isEnable)
                     .forEach(hook -> this.plugin.getLogger().info("Hook enabled: " + hook.getPluginName()));
-
-            Updater.update("RecipesAPI");
         }
     }
 
