@@ -4,7 +4,6 @@ import dev.lone.itemsadder.api.CustomStack;
 import fr.traqueur.recipes.api.domains.Ingredient;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.RecipeChoice;
-import org.checkerframework.checker.units.qual.C;
 
 /**
  * This class is an implementation of the BaseIngredient class.
