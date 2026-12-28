@@ -3,7 +3,7 @@ package fr.traqueur.recipes;
 import fr.traqueur.recipes.api.RecipeType;
 import fr.traqueur.recipes.api.RecipesAPI;
 import fr.traqueur.recipes.api.domains.Ingredient;
-import fr.traqueur.recipes.impl.PrepareCraftListener;
+import fr.traqueur.recipes.internal.listener.CraftingListener;
 import fr.traqueur.recipes.impl.domains.ItemRecipe;
 import fr.traqueur.recipes.impl.domains.recipes.RecipeConfiguration;
 import fr.traqueur.recipes.support.CraftingTable;
@@ -31,12 +31,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class CraftingGridTest {
 
     private RecipesAPI api;
-    private PrepareCraftListener listener;
+    private CraftingListener listener;
 
     @BeforeEach
     void setUp() {
         api = new RecipesAPI(FakeServer.plugin("Test"), false);
-        listener = new PrepareCraftListener(api);
+        listener = new CraftingListener(api);
     }
 
     @ParameterizedTest
@@ -119,6 +119,6 @@ class CraftingGridTest {
         Recipe picked = recipe.pattern() == null
                 ? new ShapelessRecipe(recipe.getKey(), new ItemStack(Material.DIAMOND))
                 : new ShapedRecipe(recipe.getKey(), new ItemStack(Material.DIAMOND));
-        return CraftingTable.craft(listener::onPrepareCraft, picked, true, matrix);
+        return CraftingTable.craft(listener::onPrepare, picked, true, matrix);
     }
 }

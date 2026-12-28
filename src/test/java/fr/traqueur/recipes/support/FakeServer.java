@@ -3,7 +3,6 @@ package fr.traqueur.recipes.support;
 import org.bukkit.Bukkit;
 import org.bukkit.Server;
 import org.bukkit.inventory.ItemFactory;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Recipe;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginManager;
@@ -11,6 +10,7 @@ import org.bukkit.plugin.PluginManager;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.logging.Logger;
 
 /**
@@ -18,7 +18,8 @@ import java.util.logging.Logger;
  */
 public final class FakeServer {
 
-    private static final ItemFactory ITEMS = Fakes.of(ItemFactory.class, Map.of());
+    private static final ItemFactory ITEMS = Fakes.of(ItemFactory.class, Map.of(
+            "equals", args -> args.length == 2 && Objects.equals(args[0], args[1])));
 
     /** The recipes the server knows, in the order they were added. */
     public static final List<Recipe> RECIPES = new ArrayList<>();
@@ -27,9 +28,6 @@ public final class FakeServer {
             "getLogger", args -> Logger.getAnonymousLogger(),
             "getItemFactory", args -> ITEMS,
             "recipeIterator", args -> List.copyOf(RECIPES).iterator(),
-            "getRecipesFor", args -> RECIPES.stream()
-                    .filter(recipe -> recipe.getResult().getType() == ((ItemStack) args[0]).getType())
-                    .toList(),
             "addRecipe", args -> RECIPES.add((Recipe) args[0]),
             "getPluginManager", args -> Fakes.of(PluginManager.class, Map.of())));
 

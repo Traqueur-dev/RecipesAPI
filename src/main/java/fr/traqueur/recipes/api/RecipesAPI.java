@@ -1,10 +1,13 @@
 package fr.traqueur.recipes.api;
 
 import fr.traqueur.recipes.api.hook.Hook;
-import fr.traqueur.recipes.impl.PrepareCraftListener;
 import fr.traqueur.recipes.impl.domains.ItemRecipe;
 import fr.traqueur.recipes.impl.domains.recipes.RecipeBuilder;
 import fr.traqueur.recipes.internal.listener.CookingListener;
+import fr.traqueur.recipes.internal.listener.CraftingListener;
+import fr.traqueur.recipes.internal.listener.SmithingListener;
+import fr.traqueur.recipes.internal.listener.StonecutterListener;
+import org.bukkit.event.Listener;
 import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
@@ -43,8 +46,10 @@ public final class RecipesAPI {
 
         RecipeType.registerPlugin(plugin);
 
-        plugin.getServer().getPluginManager().registerEvents(new PrepareCraftListener(this), plugin);
-        plugin.getServer().getPluginManager().registerEvents(new CookingListener(this), plugin);
+        for (Listener listener : List.of(new CraftingListener(this), new CookingListener(this),
+                new StonecutterListener(this), new SmithingListener(this))) {
+            plugin.getServer().getPluginManager().registerEvents(listener, plugin);
+        }
 
         if(this.debug) {
             Hook.HOOKS.stream()

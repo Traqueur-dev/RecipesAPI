@@ -3,7 +3,7 @@ package fr.traqueur.recipes;
 import fr.traqueur.recipes.api.RecipeType;
 import fr.traqueur.recipes.api.RecipesAPI;
 import fr.traqueur.recipes.api.domains.Ingredient;
-import fr.traqueur.recipes.impl.PrepareCraftListener;
+import fr.traqueur.recipes.internal.listener.CraftingListener;
 import fr.traqueur.recipes.impl.domains.ItemRecipe;
 import fr.traqueur.recipes.support.Choices;
 import fr.traqueur.recipes.support.CraftingTable;
@@ -28,13 +28,13 @@ class RecipeSelectionTest {
     private static final int MAGIC = 5, CURSED = 6;
 
     private RecipesAPI api;
-    private PrepareCraftListener listener;
+    private CraftingListener listener;
 
     @BeforeEach
     void setUp() {
         FakeServer.RECIPES.clear();
         api = new RecipesAPI(FakeServer.plugin("Test"), false);
-        listener = new PrepareCraftListener(api);
+        listener = new CraftingListener(api);
     }
 
     @Test
@@ -83,11 +83,11 @@ class RecipeSelectionTest {
     void aGridNobodyLooksAtWorks() {
         ItemRecipe magic = recipe("magic", Material.DIAMOND, 0, custom(MAGIC));
         assertEquals(Material.DIAMOND,
-                CraftingTable.craft(listener::onPrepareCraft, bukkit(magic), false, paper(MAGIC), null, null, null));
+                CraftingTable.craft(listener::onPrepare, bukkit(magic), false, paper(MAGIC), null, null, null));
     }
 
     private Material craft(Recipe picked, ItemStack item) {
-        return CraftingTable.craft(listener::onPrepareCraft, picked, true, null, item, null, null);
+        return CraftingTable.craft(listener::onPrepare, picked, true, null, item, null, null);
     }
 
     private ItemRecipe recipe(String name, Material result, int priority, Ingredient... ingredients) {
