@@ -5,13 +5,14 @@ import fr.traqueur.recipes.api.RecipesAPI;
 import fr.traqueur.recipes.api.domains.Ingredient;
 import fr.traqueur.recipes.impl.PrepareCraftListener;
 import fr.traqueur.recipes.impl.domains.ItemRecipe;
+import fr.traqueur.recipes.support.Choices;
 import fr.traqueur.recipes.support.CraftingTable;
 import fr.traqueur.recipes.support.FakeServer;
+import fr.traqueur.recipes.support.Ingredients;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Recipe;
-import org.bukkit.inventory.RecipeChoice;
 import org.bukkit.inventory.ShapelessRecipe;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -60,7 +61,7 @@ class RecipeSelectionTest {
     @Test
     void aVanillaRecipeHiddenByOursStillWorks() {
         ShapelessRecipe vanilla = new ShapelessRecipe(NamespacedKey.minecraft("book"), new ItemStack(Material.BOOK));
-        vanilla.addIngredient(choice(Material.PAPER));
+        vanilla.addIngredient(Choices.material(Material.PAPER));
         FakeServer.RECIPES.add(vanilla);
         ItemRecipe magic = recipe("magic", Material.DIAMOND, 0, custom(MAGIC));
         recipe("both", Material.EMERALD, 0, custom(MAGIC), custom(CURSED));
@@ -105,45 +106,10 @@ class RecipeSelectionTest {
     }
 
     private static Ingredient plain(Material material) {
-        return new fr.traqueur.recipes.impl.domains.ingredients.MaterialIngredient(material) {
-            @Override
-            public RecipeChoice choice() {
-                return RecipeSelectionTest.choice(material);
-            }
-        };
+        return Ingredients.plain(material);
     }
 
     private static Ingredient custom(int amount) {
-        return new Ingredient(null) {
-            @Override
-            public boolean isSimilar(ItemStack item) {
-                return item.getType() == Material.PAPER && item.getAmount() == amount;
-            }
-
-            @Override
-            public RecipeChoice choice() {
-                return RecipeSelectionTest.choice(Material.PAPER);
-            }
-        };
-    }
-
-    /** Bukkit's own choice asks the server which materials are items. */
-    private static RecipeChoice choice(Material material) {
-        return new RecipeChoice() {
-            @Override
-            public ItemStack getItemStack() {
-                return new ItemStack(material);
-            }
-
-            @Override
-            public RecipeChoice clone() {
-                return this;
-            }
-
-            @Override
-            public boolean test(ItemStack item) {
-                return item.getType() == material;
-            }
-        };
+        return Ingredients.custom(Material.PAPER, amount);
     }
 }

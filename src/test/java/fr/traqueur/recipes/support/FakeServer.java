@@ -3,6 +3,7 @@ package fr.traqueur.recipes.support;
 import org.bukkit.Bukkit;
 import org.bukkit.Server;
 import org.bukkit.inventory.ItemFactory;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Recipe;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginManager;
@@ -26,6 +27,9 @@ public final class FakeServer {
             "getLogger", args -> Logger.getAnonymousLogger(),
             "getItemFactory", args -> ITEMS,
             "recipeIterator", args -> List.copyOf(RECIPES).iterator(),
+            "getRecipesFor", args -> RECIPES.stream()
+                    .filter(recipe -> recipe.getResult().getType() == ((ItemStack) args[0]).getType())
+                    .toList(),
             "addRecipe", args -> RECIPES.add((Recipe) args[0]),
             "getPluginManager", args -> Fakes.of(PluginManager.class, Map.of())));
 

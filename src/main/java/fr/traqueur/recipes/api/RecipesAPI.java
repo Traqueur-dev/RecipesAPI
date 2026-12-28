@@ -4,6 +4,7 @@ import fr.traqueur.recipes.api.hook.Hook;
 import fr.traqueur.recipes.impl.PrepareCraftListener;
 import fr.traqueur.recipes.impl.domains.ItemRecipe;
 import fr.traqueur.recipes.impl.domains.recipes.RecipeBuilder;
+import fr.traqueur.recipes.internal.listener.CookingListener;
 import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
@@ -43,6 +44,7 @@ public final class RecipesAPI {
         RecipeType.registerPlugin(plugin);
 
         plugin.getServer().getPluginManager().registerEvents(new PrepareCraftListener(this), plugin);
+        plugin.getServer().getPluginManager().registerEvents(new CookingListener(this), plugin);
 
         if(this.debug) {
             Hook.HOOKS.stream()
