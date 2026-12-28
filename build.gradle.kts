@@ -1,6 +1,11 @@
+import com.vanniktech.maven.publish.JavaLibrary
+import com.vanniktech.maven.publish.JavadocJar
+import com.vanniktech.maven.publish.SourcesJar
+
 plugins {
     id("java-library")
     id("jacoco")
+    id("com.vanniktech.maven.publish") version "0.37.0"
 }
 
 allprojects {
@@ -56,9 +61,47 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.0")
 }
 
-java {
-    withSourcesJar()
-    withJavadocJar()
+// Maven Central (Central Portal). The credentials and the signing key come from Gradle properties, in the CI from the
+// environment: ORG_GRADLE_PROJECT_mavenCentralUsername, ORG_GRADLE_PROJECT_mavenCentralPassword,
+// ORG_GRADLE_PROJECT_signingInMemoryKey, ORG_GRADLE_PROJECT_signingInMemoryKeyPassword.
+mavenPublishing {
+    configure(JavaLibrary(javadocJar = JavadocJar.Javadoc(), sourcesJar = SourcesJar.Sources()))
+    coordinates(project.group.toString(), "core", project.version.toString())
+    publishToMavenCentral()
+    // Signed when a key is given: always in the release workflow, never needed for a local build
+    if (providers.gradleProperty("signingInMemoryKey").isPresent) {
+        signAllPublications()
+    }
+
+    pom {
+        name.set("RecipesAPI")
+        description.set("Custom recipes for Spigot and Paper plugins, in code or in YAML, with custom items as ingredients")
+        inceptionYear.set("2024")
+        url.set("https://github.com/Traqueur-dev/RecipesAPI")
+        licenses {
+            license {
+                name.set("MIT License")
+                url.set("https://opensource.org/licenses/MIT")
+                distribution.set("repo")
+            }
+        }
+        developers {
+            developer {
+                id.set("traqueur")
+                name.set("Traqueur")
+                url.set("https://github.com/Traqueur-dev")
+            }
+        }
+        scm {
+            connection.set("scm:git:git://github.com/Traqueur-dev/RecipesAPI.git")
+            developerConnection.set("scm:git:ssh://git@github.com/Traqueur-dev/RecipesAPI.git")
+            url.set("https://github.com/Traqueur-dev/RecipesAPI")
+        }
+        issueManagement {
+            system.set("GitHub")
+            url.set("https://github.com/Traqueur-dev/RecipesAPI/issues")
+        }
+    }
 }
 
 tasks.javadoc {
