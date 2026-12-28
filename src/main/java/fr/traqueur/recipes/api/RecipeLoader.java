@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.CodeSource;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.jar.JarEntry;
 import java.util.jar.JarInputStream;
@@ -161,8 +162,8 @@ public class RecipeLoader {
             loadRecipe(file, recipes);
         }
 
-        // Sort recipes by priority (higher priority first)
-        recipes.sort((r1, r2) -> Integer.compare(r2.priority(), r1.priority()));
+        // The server prefers the recipe added last: the highest priority goes last
+        recipes.sort(Comparator.comparingInt(ItemRecipe::priority));
 
         // Register sorted recipes
         for (ItemRecipe recipe : recipes) {

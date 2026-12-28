@@ -4,9 +4,13 @@ import fr.traqueur.recipes.api.RecipeType;
 import fr.traqueur.recipes.api.RecipesAPI;
 import fr.traqueur.recipes.api.domains.Ingredient;
 import fr.traqueur.recipes.impl.domains.ItemRecipe;
+import fr.traqueur.recipes.impl.domains.ingredients.MaterialIngredient;
+import fr.traqueur.recipes.impl.domains.ingredients.TagIngredient;
 import fr.traqueur.recipes.internal.match.ShapedPattern;
 import fr.traqueur.recipes.internal.match.ShapelessMatch;
+import org.bukkit.Keyed;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -19,7 +23,12 @@ import org.bukkit.inventory.*;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * This class is used to listen to events that are related to the api.
@@ -150,103 +159,92 @@ public class PrepareCraftListener implements Listener {
     }
 
     /**
-     * This method is called when an item is prepared to be crafted.
+     * The server picks a recipe from the materials only: among recipes that share them, it may pick the wrong one.
+     * The result is the one of our first recipe, by priority, whose ingredients really match.
      * @param event the event
      */
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPrepareCraft(PrepareItemCraftEvent event) {
-        Recipe recipe = event.getRecipe();
-        if (recipe == null) return;
+        Recipe picked = event.getRecipe();
+        if (!(picked instanceof ShapedRecipe) && !(picked instanceof ShapelessRecipe)) return;
 
-        Player player = (Player) event.getViewers().getFirst();
-
-        var itemRecipes = api.getRecipes().stream()
-                .filter(itemRecipe -> itemRecipe.recipeType() == RecipeType.CRAFTING_SHAPED || itemRecipe.recipeType() == RecipeType.CRAFTING_SHAPELESS)
-                .toList();
-
-        for (ItemRecipe itemRecipe : itemRecipes) {
-            if(recipe instanceof ShapedRecipe shapedRecipe && itemRecipe.recipeType() == RecipeType.CRAFTING_SHAPED) {
-                if (!shapedRecipe.getKey().equals(itemRecipe.getKey())) continue;
-                this.api.debug("The recipe %s is a shaped recipe.", itemRecipe.getKey());
-                this.checkGoodShapedRecipe(player, itemRecipe, event);
-                return;
-            }
-
-            if(recipe instanceof ShapelessRecipe shapelessRecipe && itemRecipe.recipeType() == RecipeType.CRAFTING_SHAPELESS) {
-                if(!shapelessRecipe.getKey().equals(itemRecipe.getKey())) continue;
-                this.api.debug("The recipe %s is a shapeless recipe.", itemRecipe.getKey());
-                this.checkGoodShapelessRecipe(player, itemRecipe, event);
-                return;
-            }
-        }
-
-        // No key match found: another plugin's recipe was selected by Bukkit (e.g. Oraxen/ItemsAdder
-        // registered a recipe with the same material). Try matching our shapeless recipes by content.
-        if (recipe instanceof ShapelessRecipe) {
-            for (ItemRecipe itemRecipe : itemRecipes) {
-                if (itemRecipe.recipeType() != RecipeType.CRAFTING_SHAPELESS) continue;
-                if (this.matchesShapelessContent(itemRecipe, event)) {
-                    this.api.debug("The shapeless recipe %s matched by content (key override).", itemRecipe.getKey());
-                    event.getInventory().setResult(itemRecipe.toBukkitItemStack(player));
-                    return;
-                }
-            }
-        }
-    }
-
-    /**
-     * Check if the recipe is good for a shaped recipe.
-     * @param itemRecipe the item recipe
-     * @param event the event
-     */
-    private void checkGoodShapedRecipe(Player player, ItemRecipe itemRecipe, PrepareItemCraftEvent event) {
-        ShapedPattern<Ingredient> pattern = ShapedPattern.of(List.of(itemRecipe.pattern()), symbol ->
-                Arrays.stream(itemRecipe.ingredients())
-                        .filter(ingredient -> symbol.equals(ingredient.sign()))
-                        .findFirst()
-                        .orElseThrow());
         List<ItemStack> slots = Arrays.stream(event.getInventory().getMatrix())
                 .map(item -> item == null || item.getType() == Material.AIR ? null : item)
                 .toList();
-
-        if (!pattern.matches(slots, Ingredient::isSimilar)) {
-            this.api.debug("The shaped recipe %s is not good.", itemRecipe.getKey());
-            event.getInventory().setResult(new ItemStack(Material.AIR));
-            return;
-        }
-
-        this.api.debug("The shaped recipe %s is good.", itemRecipe.getKey());
-        event.getInventory().setResult(itemRecipe.toBukkitItemStack(player));
-    }
-
-    /**
-     * Check if the recipe is good for a shapeless recipe.
-     * Sets the result to AIR if invalid, or to the recipe result if valid.
-     * @param player the player
-     * @param itemRecipe the item recipe
-     * @param event the event
-     */
-    private void checkGoodShapelessRecipe(Player player, ItemRecipe itemRecipe, PrepareItemCraftEvent event) {
-        if (matchesShapelessContent(itemRecipe, event)) {
-            this.api.debug("The shapeless recipe %s is good.", itemRecipe.getKey());
-            event.getInventory().setResult(itemRecipe.toBukkitItemStack(player));
-        } else {
-            this.api.debug("The shapeless recipe %s is not good.", itemRecipe.getKey());
-            event.getInventory().setResult(new ItemStack(Material.AIR));
-        }
-    }
-
-    /**
-     * Check if the current crafting grid matches a shapeless recipe by ingredient content.
-     * Does not modify the event result.
-     * @param itemRecipe the item recipe to test
-     * @param event the crafting event
-     * @return true if all ingredients are satisfied
-     */
-    private boolean matchesShapelessContent(ItemRecipe itemRecipe, PrepareItemCraftEvent event) {
-        List<ItemStack> items = Arrays.stream(event.getInventory().getMatrix())
-                .filter(item -> item != null && item.getType() != Material.AIR)
+        List<ItemRecipe> recipes = api.getRecipes().stream()
+                .filter(recipe -> recipe.recipeType() == RecipeType.CRAFTING_SHAPED
+                        || recipe.recipeType() == RecipeType.CRAFTING_SHAPELESS)
+                .sorted(Comparator.comparingInt(ItemRecipe::priority).reversed())
                 .toList();
-        return ShapelessMatch.matches(List.of(itemRecipe.ingredients()), items, Ingredient::isSimilar);
+
+        for (ItemRecipe recipe : recipes) {
+            if (matches(recipe, slots)) {
+                this.api.debug("The recipe %s is good.", recipe.getKey());
+                event.getInventory().setResult(recipe.toBukkitItemStack(viewer(event)));
+                return;
+            }
+        }
+
+        Set<NamespacedKey> ours = recipes.stream().map(ItemRecipe::getKey).collect(Collectors.toSet());
+        if (ours.contains(((Keyed) picked).getKey())) {
+            this.api.debug("The recipe %s is not good.", ((Keyed) picked).getKey());
+            event.getInventory().setResult(hiddenResult(recipes, ours, slots));
+        }
+    }
+
+    /**
+     * Our recipe took the place of another one made of the same materials: give the result of that one. An item that is
+     * a custom ingredient of ours is never used up this way.
+     */
+    private ItemStack hiddenResult(List<ItemRecipe> recipes, Set<NamespacedKey> ours, List<ItemStack> slots) {
+        ItemStack result = new ItemStack(Material.AIR);
+        boolean custom = recipes.stream()
+                .flatMap(recipe -> Arrays.stream(recipe.ingredients()))
+                .filter(ingredient -> !(ingredient instanceof MaterialIngredient) && !(ingredient instanceof TagIngredient))
+                .anyMatch(ingredient -> slots.stream().anyMatch(item -> item != null && ingredient.isSimilar(item)));
+        if (custom) {
+            return result;
+        }
+        Iterator<Recipe> all = api.getPlugin().getServer().recipeIterator();
+        while (all.hasNext()) {
+            Recipe recipe = all.next();
+            // The last recipe wins, as on the server
+            if (recipe instanceof Keyed keyed && !ours.contains(keyed.getKey()) && matches(recipe, slots)) {
+                result = recipe.getResult();
+            }
+        }
+        return result;
+    }
+
+    private static boolean matches(ItemRecipe recipe, List<ItemStack> slots) {
+        if (recipe.recipeType() == RecipeType.CRAFTING_SHAPELESS) {
+            return ShapelessMatch.matches(List.of(recipe.ingredients()), items(slots), Ingredient::isSimilar);
+        }
+        return ShapedPattern.of(List.of(recipe.pattern()), symbol -> Arrays.stream(recipe.ingredients())
+                        .filter(ingredient -> symbol.equals(ingredient.sign()))
+                        .findFirst()
+                        .orElseThrow())
+                .matches(slots, Ingredient::isSimilar);
+    }
+
+    private static boolean matches(Recipe recipe, List<ItemStack> slots) {
+        if (recipe instanceof ShapelessRecipe shapeless) {
+            return ShapelessMatch.matches(shapeless.getChoiceList(), items(slots), RecipeChoice::test);
+        }
+        return recipe instanceof ShapedRecipe shaped
+                && ShapedPattern.of(List.of(shaped.getShape()), shaped.getChoiceMap()::get)
+                .matches(slots, RecipeChoice::test);
+    }
+
+    private static List<ItemStack> items(List<ItemStack> slots) {
+        return slots.stream().filter(Objects::nonNull).toList();
+    }
+
+    private static Player viewer(PrepareItemCraftEvent event) {
+        return event.getViewers().stream()
+                .filter(Player.class::isInstance)
+                .map(Player.class::cast)
+                .findFirst()
+                .orElse(null);
     }
 }
