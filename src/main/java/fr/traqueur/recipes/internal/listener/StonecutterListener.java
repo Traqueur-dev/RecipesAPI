@@ -1,8 +1,8 @@
 package fr.traqueur.recipes.internal.listener;
 
+import fr.traqueur.recipes.api.CustomRecipe;
 import fr.traqueur.recipes.api.RecipeType;
-import fr.traqueur.recipes.api.RecipesAPI;
-import fr.traqueur.recipes.impl.domains.ItemRecipe;
+import fr.traqueur.recipes.internal.RecipeRegistry;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -21,12 +21,12 @@ public final class StonecutterListener implements Listener {
 
     private static final int INPUT = 0, RESULT = 1;
 
-    private final RecipesAPI api;
+    private final RecipeRegistry registry;
     private final RecipeLookup lookup;
 
-    public StonecutterListener(RecipesAPI api) {
-        this.api = api;
-        this.lookup = new RecipeLookup(api);
+    public StonecutterListener(RecipeRegistry registry) {
+        this.registry = registry;
+        this.lookup = new RecipeLookup(registry);
     }
 
     /**
@@ -41,18 +41,18 @@ public final class StonecutterListener implements Listener {
         if (RecipeLookup.isEmpty(input) || RecipeLookup.isEmpty(result)) {
             return;
         }
-        List<ItemRecipe> ours = lookup.ours(RecipeType.STONE_CUTTING);
-        List<ItemRecipe> sameResult = ours.stream()
-                .filter(recipe -> recipe.ingredients()[0].choice().test(input))
-                .filter(recipe -> recipe.toBukkitItemStack(null).isSimilar(result))
+        List<CustomRecipe> ours = lookup.ours(RecipeType.STONECUTTING);
+        List<CustomRecipe> sameResult = ours.stream()
+                .filter(recipe -> recipe.ingredients().getFirst().choice().test(input))
+                .filter(recipe -> recipe.result(null).isSimilar(result))
                 .toList();
-        if (sameResult.isEmpty() || sameResult.stream().anyMatch(recipe -> recipe.ingredients()[0].isSimilar(input))) {
+        if (sameResult.isEmpty() || sameResult.stream().anyMatch(recipe -> recipe.ingredients().getFirst().matches(input))) {
             return;
         }
         boolean other = lookup.hidden(ours, List.of(input), recipe -> recipe instanceof StonecuttingRecipe cutting
                 && cutting.getInputChoice().test(input) && cutting.getResult().isSimilar(result)).isPresent();
         if (!other) {
-            api.debug("No custom recipe cuts this %s.", input.getType());
+            registry.debug("No custom recipe cuts this %s.", input.getType());
             event.setCancelled(true);
         }
     }

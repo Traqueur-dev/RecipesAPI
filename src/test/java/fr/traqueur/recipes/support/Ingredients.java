@@ -1,10 +1,11 @@
 package fr.traqueur.recipes.support;
 
-import fr.traqueur.recipes.api.domains.Ingredient;
-import fr.traqueur.recipes.impl.domains.ingredients.MaterialIngredient;
+import fr.traqueur.recipes.api.Ingredient;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.RecipeChoice;
+
+import java.util.function.Predicate;
 
 /**
  * Ingredients for the tests. A custom item is told apart by its amount, the only thing an item can carry without a
@@ -16,24 +17,28 @@ public final class Ingredients {
     }
 
     public static Ingredient plain(Material material) {
-        return new MaterialIngredient(material) {
-            @Override
-            public RecipeChoice choice() {
-                return Choices.material(material);
-            }
-        };
+        return of(material, false, item -> true);
     }
 
     public static Ingredient custom(Material material, int amount) {
-        return new Ingredient(null) {
+        return of(material, true, item -> item.getAmount() == amount);
+    }
+
+    private static Ingredient of(Material material, boolean custom, Predicate<ItemStack> test) {
+        return new Ingredient() {
             @Override
-            public boolean isSimilar(ItemStack item) {
-                return item.getType() == material && item.getAmount() == amount;
+            public boolean matches(ItemStack item) {
+                return item.getType() == material && test.test(item);
             }
 
             @Override
             public RecipeChoice choice() {
                 return Choices.material(material);
+            }
+
+            @Override
+            public boolean isCustom() {
+                return custom;
             }
         };
     }

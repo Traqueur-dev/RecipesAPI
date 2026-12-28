@@ -1,9 +1,7 @@
 package fr.traqueur.testplugin;
 
-import fr.traqueur.recipes.api.RecipeType;
+import fr.traqueur.recipes.api.Ingredient;
 import fr.traqueur.recipes.api.RecipesAPI;
-import fr.traqueur.recipes.impl.domains.ItemRecipe;
-import fr.traqueur.recipes.impl.domains.recipes.RecipeBuilder;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -11,61 +9,44 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 public final class TestPlugin extends JavaPlugin {
 
-    private RecipesAPI recipesAPI;
+    private RecipesAPI recipes;
 
     @Override
     public void onEnable() {
-        recipesAPI = new RecipesAPI(this, true);
+        recipes = new RecipesAPI(this, true);
 
-        ItemRecipe recipe = new RecipeBuilder()
-                .setType(RecipeType.CRAFTING_SHAPELESS)
-                .setName("example-simple")
-                .setResult(new ItemStack(Material.DIAMOND))
-                .setAmount(64)
-                .addIngredient(Material.DIRT)
-                .build();
+        recipes.shapeless("example-simple")
+                .ingredient(Material.DIRT)
+                .result(Material.DIAMOND).amount(64)
+                .register();
 
-        ItemRecipe recipe2 = new RecipeBuilder()
-                .setType(RecipeType.CRAFTING_SHAPED)
-                .setName("example-shaped")
-                .setResult(new ItemStack(Material.DIAMOND))
-                .setAmount(64)
-                .setPattern("DDD", "DID", "DDD")
-                .addIngredient(Material.DIRT, 'D')
-                .addIngredient(Material.DIAMOND, 'I')
-                .build();
+        recipes.shaped("example-shaped")
+                .pattern("DDD", "DID", "DDD")
+                .ingredient('D', Material.DIRT)
+                .ingredient('I', Material.DIAMOND)
+                .result(Material.DIAMOND).amount(64)
+                .register();
 
-        ItemStack ingredient = new ItemStack(Material.PAPER);
-        ItemMeta meta = ingredient.getItemMeta();
+        ItemStack magic = new ItemStack(Material.PAPER);
+        ItemMeta meta = magic.getItemMeta();
         meta.setDisplayName("Dirt Magic");
         meta.setCustomModelData(1);
-        ingredient.setItemMeta(meta);
+        magic.setItemMeta(meta);
 
-        ItemRecipe recipe3 = new RecipeBuilder()
-                .setType(RecipeType.CRAFTING_SHAPELESS)
-                .setName("example-complex")
-                .setResult(new ItemStack(Material.DIAMOND))
-                .setAmount(64)
-                .addIngredient(ingredient)
-                .build();
+        recipes.shapeless("example-complex")
+                .ingredient(Ingredient.of(magic))
+                .result(Material.DIAMOND).amount(64)
+                .register();
 
-        ItemRecipe recipe4 = new RecipeBuilder()
-                .setType(RecipeType.SMELTING)
-                .setName("example-furnace")
-                .setResult(new ItemStack(Material.DIAMOND))
-                .setAmount(64)
-                .addIngredient(ingredient, true)
-                .setCookingTime(10)
-                .build();
-
-        recipesAPI.addRecipe(recipe);
-        recipesAPI.addRecipe(recipe2);
-        recipesAPI.addRecipe(recipe3);
-        recipesAPI.addRecipe(recipe4);
+        recipes.smelting("example-furnace")
+                .ingredient(Ingredient.exact(magic))
+                .result(Material.DIAMOND).amount(64)
+                .cookingTime(10)
+                .register();
     }
 
     @Override
     public void onDisable() {
-        recipesAPI.unregisterRecipes();
+        recipes.unregisterAll();
     }
 }

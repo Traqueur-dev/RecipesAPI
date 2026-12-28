@@ -1,20 +1,19 @@
 package fr.traqueur.recipes;
 
-import fr.traqueur.recipes.api.RecipeType;
+import fr.traqueur.recipes.api.RecipeBuilder;
 import fr.traqueur.recipes.api.RecipesAPI;
-import fr.traqueur.recipes.api.domains.Ingredient;
+import fr.traqueur.recipes.api.ShapedBuilder;
+import fr.traqueur.recipes.api.ShapelessBuilder;
+import fr.traqueur.recipes.api.Ingredient;
 import fr.traqueur.recipes.internal.listener.CraftingListener;
-import fr.traqueur.recipes.impl.domains.ItemRecipe;
-import fr.traqueur.recipes.impl.domains.recipes.RecipeConfiguration;
+import fr.traqueur.recipes.support.Choices;
 import fr.traqueur.recipes.support.CraftingTable;
 import fr.traqueur.recipes.support.FakeServer;
+import fr.traqueur.recipes.support.Ingredients;
 import org.bukkit.Material;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Recipe;
 import org.bukkit.inventory.RecipeChoice;
-import org.bukkit.inventory.ShapedRecipe;
-import org.bukkit.inventory.ShapelessRecipe;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -36,41 +35,40 @@ class CraftingGridTest {
     @BeforeEach
     void setUp() {
         api = new RecipesAPI(FakeServer.plugin("Test"), false);
-        listener = new CraftingListener(api);
+        listener = FakeServer.listener(CraftingListener.class);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"DD /DD /   ", " DD/ DD/   ", "   /DD /DD ", "   / DD/ DD", "DD/DD"})
     void aTwoByTwoRecipeWorksAnywhere(String grid) {
-        for (String pattern : List.of("['DD', 'DD']", "['DD ', 'DD ', '   ']", "['   ', ' DD', ' DD']")) {
-            assertEquals(Material.DIAMOND, craft(shaped(pattern), grid), pattern);
+        for (String pattern : List.of("DD/DD", "DD /DD /   ", "   / DD/ DD")) {
+            assertEquals(Material.DIAMOND, craft(shaped(pattern.split("/")), grid), pattern);
         }
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"DD/DF", "DD/FD", "DD /DF /   ", "   / DD/ FD"})
     void theMirroredShapeIsAccepted(String grid) {
-        assertEquals(Material.DIAMOND, craft(shaped("['DD', 'DF']"), grid));
+        assertEquals(Material.DIAMOND, craft(shaped("DD", "DF"), grid));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"DF/DD", "DD/D ", "DD /DF /  D", "FF/FF"})
     void anotherShapeIsRefused(String grid) {
-        assertEquals(Material.AIR, craft(shaped("['DD', 'DF']"), grid));
+        assertEquals(Material.AIR, craft(shaped("DD", "DF"), grid));
     }
 
     @Test
     void emptySlotsInsideThePatternStayEmpty() {
-        assertEquals(Material.DIAMOND, craft(shaped("['DDD', 'D D', 'DDF']"), "DDD/D D/DDF"));
-        assertEquals(Material.AIR, craft(shaped("['DDD', 'D D', 'DDF']"), "DDD/DDD/DDF"));
+        assertEquals(Material.DIAMOND, craft(shaped("DDD", "D D", "DDF"), "DDD/D D/DDF"));
+        assertEquals(Material.AIR, craft(shaped("DDD", "D D", "DDF"), "DDD/DDD/DDF"));
     }
 
     @Test
     void aShapelessRecipeDoesNotDependOnTheOrder() {
         // The tag-like ingredient accepts both items: it must leave the dirt to the ingredient that needs it
-        ItemRecipe recipe = new ItemRecipe("test", "", "", RecipeType.CRAFTING_SHAPELESS,
-                "DIAMOND", 1, new Ingredient[]{anyOf(Material.DIRT, Material.FLINT),
-                anyOf(Material.DIRT)}, null, 0, 0, 0);
+        ShapelessBuilder recipe = api.shapeless("test").ingredient(anyOf(Material.DIRT, Material.FLINT))
+                .ingredient(anyOf(Material.DIRT));
         assertEquals(Material.DIAMOND, craft(recipe, "DF/  "));
         assertEquals(Material.DIAMOND, craft(recipe, "FD/  "));
         assertEquals(Material.AIR, craft(recipe, "FF/  "));
@@ -78,47 +76,35 @@ class CraftingGridTest {
     }
 
     private static Ingredient anyOf(Material... materials) {
-        return new Ingredient(null) {
+        return new Ingredient() {
             @Override
-            public boolean isSimilar(ItemStack item) {
+            public boolean matches(ItemStack item) {
                 return List.of(materials).contains(item.getType());
             }
 
             @Override
             public RecipeChoice choice() {
-                throw new UnsupportedOperationException();
+                return Choices.material(materials[0]);
             }
         };
     }
 
-    private ItemRecipe shaped(String pattern) {
-        YamlConfiguration yaml = new YamlConfiguration();
-        try {
-            yaml.loadFromString("""
-                    type: CRAFTING_SHAPED
-                    pattern: %s
-                    ingredients:
-                      - {item: DIRT, sign: D}
-                      - {item: FLINT, sign: F}
-                    result: {item: DIAMOND}
-                    """.formatted(pattern));
-        } catch (Exception e) {
-            throw new AssertionError(e);
+    private ShapedBuilder shaped(String... pattern) {
+        ShapedBuilder builder = api.shaped("test").pattern(pattern);
+        if (String.join("", pattern).contains("F")) {
+            builder.ingredient('F', Ingredients.plain(Material.FLINT));
         }
-        return new RecipeConfiguration("test", yaml).build();
+        return builder.ingredient('D', Ingredients.plain(Material.DIRT));
     }
 
-    private Material craft(ItemRecipe recipe, String rows) {
+    private Material craft(RecipeBuilder<?> builder, String rows) {
         ItemStack[] matrix = rows.replace("/", "").chars().mapToObj(c -> switch (c) {
             case 'D' -> new ItemStack(Material.DIRT);
             case 'F' -> new ItemStack(Material.FLINT);
             default -> null;
         }).toArray(ItemStack[]::new);
-        api.getRecipes().clear();
-        api.getRecipes().add(recipe);
-        Recipe picked = recipe.pattern() == null
-                ? new ShapelessRecipe(recipe.getKey(), new ItemStack(Material.DIAMOND))
-                : new ShapedRecipe(recipe.getKey(), new ItemStack(Material.DIAMOND));
+        api.unregisterAll();
+        Recipe picked = builder.result(Material.DIAMOND).register().bukkit();
         return CraftingTable.craft(listener::onPrepare, picked, true, matrix);
     }
 }

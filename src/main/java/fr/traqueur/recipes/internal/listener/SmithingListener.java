@@ -1,9 +1,9 @@
 package fr.traqueur.recipes.internal.listener;
 
+import fr.traqueur.recipes.api.CustomRecipe;
+import fr.traqueur.recipes.api.Ingredient;
 import fr.traqueur.recipes.api.RecipeType;
-import fr.traqueur.recipes.api.RecipesAPI;
-import fr.traqueur.recipes.api.domains.Ingredient;
-import fr.traqueur.recipes.impl.domains.ItemRecipe;
+import fr.traqueur.recipes.internal.RecipeRegistry;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -24,12 +24,12 @@ import java.util.List;
  */
 public final class SmithingListener implements Listener {
 
-    private final RecipesAPI api;
+    private final RecipeRegistry registry;
     private final RecipeLookup lookup;
 
-    public SmithingListener(RecipesAPI api) {
-        this.api = api;
-        this.lookup = new RecipeLookup(api);
+    public SmithingListener(RecipeRegistry registry) {
+        this.registry = registry;
+        this.lookup = new RecipeLookup(registry);
     }
 
     /**
@@ -46,21 +46,18 @@ public final class SmithingListener implements Listener {
         if (RecipeLookup.isEmpty(template) || RecipeLookup.isEmpty(base) || RecipeLookup.isEmpty(addition)) {
             return;
         }
-        List<ItemRecipe> ours = lookup.ours(RecipeType.SMITHING_TRANSFORM);
-        for (ItemRecipe recipe : ours) {
-            Ingredient[] ingredients = recipe.ingredients();
-            if (ingredients[0].isSimilar(template) && ingredients[1].isSimilar(base) && ingredients[2].isSimilar(addition)) {
-                api.debug("The smithing recipe %s is good.", recipe.getKey());
-                ItemStack result = recipe.toBukkitItemStack(viewer(event));
-                // The server has already built this one, with everything the base item carries
-                if (!recipe.getKey().equals(picked.getKey()) || !result.isSimilar(picked.getResult())) {
-                    event.setResult(withDataOf(base, result));
-                }
+        List<CustomRecipe> ours = lookup.ours(RecipeType.SMITHING);
+        for (CustomRecipe recipe : ours) {
+            List<Ingredient> ingredients = recipe.ingredients();
+            if (ingredients.get(0).matches(template) && ingredients.get(1).matches(base) && ingredients.get(2).matches(addition)) {
+                registry.debug("The smithing recipe %s is good.", recipe.key());
+                ItemStack result = recipe.result(viewer(event));
+                event.setResult(recipe.isKeepingBaseData() ? withDataOf(base, result) : result);
                 return;
             }
         }
-        if (ours.stream().anyMatch(recipe -> recipe.getKey().equals(picked.getKey()))) {
-            api.debug("The smithing recipe %s is not good.", picked.getKey());
+        if (ours.stream().anyMatch(recipe -> recipe.key().equals(picked.getKey()))) {
+            registry.debug("The smithing recipe %s is not good.", picked.getKey());
             event.setResult(lookup.hidden(ours, List.of(template, base, addition),
                             recipe -> matches(recipe, template, base, addition))
                     .map(recipe -> withDataOf(base, recipe.getResult()))

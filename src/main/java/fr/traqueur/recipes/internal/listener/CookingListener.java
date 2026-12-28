@@ -1,8 +1,8 @@
 package fr.traqueur.recipes.internal.listener;
 
+import fr.traqueur.recipes.api.CustomRecipe;
 import fr.traqueur.recipes.api.RecipeType;
-import fr.traqueur.recipes.api.RecipesAPI;
-import fr.traqueur.recipes.impl.domains.ItemRecipe;
+import fr.traqueur.recipes.internal.RecipeRegistry;
 import org.bukkit.Material;
 import org.bukkit.block.Furnace;
 import org.bukkit.event.EventHandler;
@@ -26,12 +26,12 @@ import java.util.Optional;
  */
 public final class CookingListener implements Listener {
 
-    private final RecipesAPI api;
+    private final RecipeRegistry registry;
     private final RecipeLookup lookup;
 
-    public CookingListener(RecipesAPI api) {
-        this.api = api;
-        this.lookup = new RecipeLookup(api);
+    public CookingListener(RecipeRegistry registry) {
+        this.registry = registry;
+        this.lookup = new RecipeLookup(registry);
     }
 
     /**
@@ -82,19 +82,19 @@ public final class CookingListener implements Listener {
      * @return the result, empty when the item must be refused, null when none of our recipes is about this material
      */
     private Optional<ItemStack> result(Kind kind, ItemStack source) {
-        List<ItemRecipe> ours = lookup.ours(kind.type);
-        for (ItemRecipe recipe : ours) {
-            if (recipe.ingredients()[0].isSimilar(source)) {
-                api.debug("The cooking recipe %s is good.", recipe.getKey());
-                return Optional.of(recipe.toBukkitItemStack(null));
+        List<CustomRecipe> ours = lookup.ours(kind.type);
+        for (CustomRecipe recipe : ours) {
+            if (recipe.ingredients().getFirst().matches(source)) {
+                registry.debug("The cooking recipe %s is good.", recipe.key());
+                return Optional.of(recipe.result(null));
             }
         }
-        if (ours.stream().noneMatch(recipe -> recipe.ingredients()[0].choice().test(source))) {
+        if (ours.stream().noneMatch(recipe -> recipe.ingredients().getFirst().choice().test(source))) {
             return null;
         }
         Optional<ItemStack> hidden = lookup.hidden(ours, List.of(source), recipe -> kind.recipe.isInstance(recipe)
                 && ((CookingRecipe<?>) recipe).getInputChoice().test(source)).map(Recipe::getResult);
-        api.debug("No custom recipe cooks this %s.", source.getType());
+        registry.debug("No custom recipe cooks this %s.", source.getType());
         return hidden;
     }
 
@@ -102,7 +102,7 @@ public final class CookingListener implements Listener {
         FURNACE(RecipeType.SMELTING, FurnaceRecipe.class),
         BLAST_FURNACE(RecipeType.BLASTING, BlastingRecipe.class),
         SMOKER(RecipeType.SMOKING, SmokingRecipe.class),
-        CAMPFIRE(RecipeType.CAMPFIRE_COOKING, CampfireRecipe.class);
+        CAMPFIRE(RecipeType.CAMPFIRE, CampfireRecipe.class);
 
         private final RecipeType type;
         private final Class<? extends Recipe> recipe;
