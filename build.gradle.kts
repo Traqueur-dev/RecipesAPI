@@ -31,6 +31,9 @@ allprojects {
 }
 
 repositories {
+    maven("https://repo.nexomc.com/releases") {
+        content { includeGroup("com.nexomc") }
+    }
     maven("https://repo.oraxen.com/releases") {
         content { includeGroup("io.th0rgal") }
     }
@@ -43,6 +46,7 @@ dependencies {
     compileOnly("org.jetbrains:annotations:26.0.2")
 
     // Optional plugins: only their API classes are needed, never at runtime
+    compileOnly("com.nexomc:nexo:1.31.0") { isTransitive = false }
     compileOnly("io.th0rgal:oraxen:1.191.0") { isTransitive = false }
     compileOnly("beer.devs:itemsadder-api:4.0.17") { isTransitive = false }
 

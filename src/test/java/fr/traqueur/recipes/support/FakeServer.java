@@ -2,9 +2,14 @@ package fr.traqueur.recipes.support;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Keyed;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
 import org.bukkit.Server;
+import org.bukkit.Tag;
 import org.bukkit.event.Listener;
 import org.bukkit.inventory.ItemFactory;
+import org.bukkit.inventory.ItemType;
 import org.bukkit.inventory.Recipe;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginManager;
@@ -33,7 +38,11 @@ public final class FakeServer {
     /** The recipes the server knows, in the order they were added. */
     public static final List<Recipe> RECIPES = new ArrayList<>();
 
+    private static final Tag<?> PLANKS = Fakes.of(Tag.class, Map.of("isTagged", args -> args[0] == Material.OAK_PLANKS));
+
     public static final Server SERVER = Fakes.of(Server.class, Map.of(
+            "getRegistry", args -> Fakes.of(Registry.class, Map.of("get", key -> Fakes.of(ItemType.Typed.class, Map.of()))),
+            "getTag", args -> args[1].equals(NamespacedKey.minecraft("planks")) ? PLANKS : null,
             "getLogger", args -> Logger.getAnonymousLogger(),
             "getItemFactory", args -> ITEMS,
             "recipeIterator", args -> List.copyOf(RECIPES).iterator(),
