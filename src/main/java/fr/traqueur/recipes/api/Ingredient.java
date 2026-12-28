@@ -1,9 +1,12 @@
 package fr.traqueur.recipes.api;
 
+import fr.traqueur.recipes.internal.ingredient.ExactIngredient;
 import fr.traqueur.recipes.internal.ingredient.ItemIngredient;
+import fr.traqueur.recipes.internal.ingredient.KeyIngredient;
 import fr.traqueur.recipes.internal.ingredient.MaterialIngredient;
 import fr.traqueur.recipes.internal.ingredient.TagIngredient;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Tag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.RecipeChoice;
@@ -16,7 +19,8 @@ import org.jetbrains.annotations.NotNull;
 public interface Ingredient {
 
     /**
-     * Accepts any item of a material.
+     * Accepts the ordinary items of a material. They can be renamed, damaged or enchanted, but a custom item, with
+     * persistent data or a custom model, is refused.
      *
      * @param material the material
      * @return the ingredient
@@ -26,7 +30,7 @@ public interface Ingredient {
     }
 
     /**
-     * Accepts any item of a tag.
+     * Accepts the ordinary items of a tag, as {@link #of(Material)} does.
      *
      * @param tag the tag
      * @return the ingredient
@@ -36,13 +40,14 @@ public interface Ingredient {
     }
 
     /**
-     * Accepts the items that have at least what this one defines: name, lore, custom model data and persistent data.
+     * Accepts the items that have at least what this one defines: name, lore, enchantments, custom model, persistent
+     * data... The damage is ignored. When this item is not a custom one, custom items are refused.
      *
      * @param item the item, whose amount is ignored
      * @return the ingredient
      */
     static @NotNull Ingredient of(@NotNull ItemStack item) {
-        return new ItemIngredient(item, false);
+        return new ItemIngredient(item);
     }
 
     /**
@@ -52,7 +57,20 @@ public interface Ingredient {
      * @return the ingredient
      */
     static @NotNull Ingredient exact(@NotNull ItemStack item) {
-        return new ItemIngredient(item, true);
+        return new ExactIngredient(item);
+    }
+
+    /**
+     * Accepts the items that have the same value as this one for a key of their persistent data. Their name, their lore
+     * and the rest can change without breaking the recipe: this is the best choice for the items of your plugin.
+     *
+     * @param item the item
+     * @param key  the key
+     * @return the ingredient
+     * @throws IllegalArgumentException when the item does not have this key
+     */
+    static @NotNull Ingredient byKey(@NotNull ItemStack item, @NotNull NamespacedKey key) {
+        return new KeyIngredient(item, key);
     }
 
     /**
