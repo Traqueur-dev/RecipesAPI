@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build (JDK ${{ matrix.java }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        java: [ 21, 25 ]
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # The code is always compiled for Java 21: the matrix is about the JDK running Gradle
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            ${{ matrix.java }}
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Compiles, runs the tests with coverage, builds the Javadoc and the test plugin
+      - name: Build
+        run: ./gradlew build
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports-jdk${{ matrix.java }}
+          path: build/reports/
+          if-no-files-found: ignore

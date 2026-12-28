@@ -1,0 +1,95 @@
+name: Release
+
+# Runs when a version tag is pushed (v4.0.0, v4.0.0-rc1...).
+# - checks that the tag matches gradle.properties, builds and tests;
+# - publishes the signed library to Maven Central: a pre-release tag (with a "-") only uploads
+#   the deployment, to check and then release or drop on central.sonatype.com; a final tag
+#   uploads and releases;
+# - creates the GitHub release with the section of CHANGELOG.md for the version.
+on:
+  push:
+    tags: [ 'v*' ]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release ${{ github.ref_name }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Read the version
+        id: version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          declared="$(grep '^version=' gradle.properties | cut -d= -f2)"
+          if [ "$version" != "$declared" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version=$declared in gradle.properties"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$([[ "$version" == *-* ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: ./gradlew build
+
+      - name: Publish to Maven Central
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_IN_MEMORY_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_IN_MEMORY_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ORG_GRADLE_PROJECT_signingInMemoryKey" ]; then
+            echo "::error::Maven Central needs signed artifacts: the SIGNING_IN_MEMORY_KEY secret is missing"
+            exit 1
+          fi
+          if [ "${{ steps.version.outputs.prerelease }}" = "true" ]; then
+            ./gradlew publishToMavenCentral
+          else
+            ./gradlew publishAndReleaseToMavenCentral
+          fi
+
+      - name: Release notes from the changelog
+        id: notes
+        run: |
+          version="${{ steps.version.outputs.version }}"
+          # The section starts at "## <version>" and ends before the next "## "
+          awk -v v="$version" '
+            $0 ~ "^## " && found { exit }
+            $0 ~ "^## " v "( |$)" { found = 1; print > "title.txt"; next }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          if [ ! -s title.txt ]; then
+            echo "::error::No section '## $version' in CHANGELOG.md"
+            exit 1
+          fi
+          echo "title=$(sed 's/^## //' title.txt)" >> "$GITHUB_OUTPUT"
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A release created by hand for the tag is kept as it is: the artifacts are on Central either way
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            echo "::notice::A release already exists for $GITHUB_REF_NAME: it is left as it is"
+            exit 0
+          fi
+          flags=""
+          [ "${{ steps.version.outputs.prerelease }}" = "true" ] && flags="--prerelease"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "${{ steps.notes.outputs.title }}" \
+            --notes-file notes.md $flags

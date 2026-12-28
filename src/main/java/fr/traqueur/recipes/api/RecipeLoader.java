@@ -1,224 +1,149 @@
 package fr.traqueur.recipes.api;
 
-import fr.traqueur.recipes.impl.domains.ItemRecipe;
-import fr.traqueur.recipes.impl.domains.recipes.RecipeConfiguration;
-import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.plugin.Plugin;
+import fr.traqueur.recipes.api.LoadReport.Failure;
+import fr.traqueur.recipes.internal.hook.NotReadyException;
+import fr.traqueur.recipes.internal.loader.RecipeFiles;
+import fr.traqueur.recipes.internal.loader.RecipeReader;
+import org.jetbrains.annotations.NotNull;
 
-import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
-import java.net.URL;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.CodeSource;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.jar.JarEntry;
-import java.util.jar.JarInputStream;
-import java.util.stream.Stream;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.logging.Logger;
 
 /**
- * RecipeLoader allows you to load recipes from multiple sources
- * using a fluent API.
+ * Loads recipes from YAML files. The name of a recipe is the name of its file, without the extension. A wrong file does
+ * not stop the others.
+ *
+ * <pre>{@code
+ * RecipeLoader loader = api.createLoader().addFolder("recipes");
+ * LoadReport report = loader.load();
+ * }</pre>
  */
-public class RecipeLoader {
+public final class RecipeLoader {
 
-    /**
-     * The plugin instance
-     */
-    private final Plugin plugin;
-
-    /**
-     * The API instance to register recipes
-     */
     private final RecipesAPI api;
+    private final RecipeFiles files;
+    private final RecipeReader reader;
+    private final Set<String> folders = new LinkedHashSet<>();
+    private final Set<String> single = new LinkedHashSet<>();
+    private List<CustomRecipe> loaded = List.of();
+    private boolean listening;
 
-    /**
-     * List of folders to load recipes from
-     */
-    private final List<File> folders = new ArrayList<>();
-
-    /**
-     * List of individual files to load
-     */
-    private final List<File> files = new ArrayList<>();
-
-    /**
-     * Create a new RecipeLoader
-     * Can be instantiated via RecipesAPI.createLoader()
-     * @param plugin The plugin instance
-     * @param api The RecipesAPI instance
-     */
-    protected RecipeLoader(Plugin plugin, RecipesAPI api) {
-        this.plugin = plugin;
+    RecipeLoader(RecipesAPI api) {
         this.api = api;
+        this.files = new RecipeFiles(api.plugin());
+        this.reader = new RecipeReader(api, api.items());
     }
 
     /**
-     * Add a folder to load recipes from (recursive)
-     * The path is relative to the plugin's data folder
-     * If the folder doesn't exist, it will automatically extract default recipes from the JAR
-     * @param path The path to the folder
-     * @return This RecipeLoader instance for chaining
+     * Adds a folder, with its subfolders. When it does not exist, it is created with the files that the jar of the
+     * plugin has at the same path.
+     *
+     * @param path the path from the folder of the plugin
+     * @return this loader
      */
-    public RecipeLoader addFolder(String path) {
-        File folder = new File(plugin.getDataFolder(), path);
-
-        // If folder doesn't exist, extract defaults from JAR
-        if (!folder.exists()) {
-            // Create folder if extraction didn't create it
-            if (!folder.mkdirs()) {
-                plugin.getLogger().warning("Could not create folder: " + path);
-                return this;
-            }
-            extractDefaultsFromJar(path);
-        }
-
-        if (!folder.isDirectory()) {
-            plugin.getLogger().warning("Path is not a folder: " + path);
-            return this;
-        }
-        this.folders.add(folder);
+    public @NotNull RecipeLoader addFolder(@NotNull String path) {
+        folders.add(path);
         return this;
     }
 
     /**
-     * Add a file to load a recipe from
-     * The path is relative to the plugin's data folder
-     * @param path The path to the file
-     * @return This RecipeLoader instance for chaining
+     * Adds a file. When it does not exist, it is copied from the jar of the plugin.
+     *
+     * @param path the path from the folder of the plugin
+     * @return this loader
      */
-    public RecipeLoader addFile(String path) {
-        File file = new File(plugin.getDataFolder(), path);
-        if (!file.exists()) {
-            plugin.getLogger().warning("File does not exist: " + path);
-            return this;
-        }
-        if (!file.isFile()) {
-            plugin.getLogger().warning("Path is not a file: " + path);
-            return this;
-        }
-        if (!file.getName().endsWith(".yml")) {
-            plugin.getLogger().warning("File is not a YAML file: " + path);
-            return this;
-        }
-        this.files.add(file);
+    public @NotNull RecipeLoader addFile(@NotNull String path) {
+        single.add(path);
         return this;
     }
 
     /**
-     * Extract default recipes from the JAR to the data folder
-     * This will scan for .yml files in the specified JAR path and extract them
-     * if they don't already exist in the data folder
-     * @param jarPath The path inside the JAR to scan for recipes (e.g., "recipes/")
+     * Reads the files and adds their recipes to the server. The recipes that this loader added before are removed
+     * first, the other ones are not touched. The problems are also written in the log.
+     *
+     * <p>The files that use an item of ItemsAdder, Nexo, Oraxen or CraftEngine are loaded again each time this
+     * plugin loads its items.
+     *
+     * @return what was loaded, and what was not
      */
-    private void extractDefaultsFromJar(String jarPath) {
-        if (!jarPath.endsWith("/")) {
-            jarPath += "/";
+    public @NotNull LoadReport load() {
+        if (!listening) {
+            listening = true;
+            api.hooks().onItemsLoaded(this::load);
         }
-
-        try {
-            CodeSource src = plugin.getClass().getProtectionDomain().getCodeSource();
-            if (src != null) {
-                URL jar = src.getLocation();
-                try (JarInputStream jarStream = new JarInputStream(jar.openStream())) {
-                    JarEntry entry;
-                    while ((entry = jarStream.getNextJarEntry()) != null) {
-                        if (entry.getName().startsWith(jarPath) && entry.getName().endsWith(".yml")) {
-                            File outFile = new File(plugin.getDataFolder(), entry.getName());
-                            File parentDir = outFile.getParentFile();
-                            if (parentDir != null && !parentDir.exists() && !parentDir.mkdirs()) {
-                                plugin.getLogger().warning("Could not create directory: " + parentDir.getAbsolutePath());
-                                continue;
-                            }
-                            if (!outFile.exists()) {
-                                plugin.saveResource(entry.getName(), false);
-                            }
-                        }
-                    }
-                }
+        List<Failure> failures = new ArrayList<>();
+        List<String> waiting = new ArrayList<>();
+        Set<String> hooks = new TreeSet<>();
+        Map<String, Path> names = new LinkedHashMap<>();
+        List<CustomRecipe> recipes = new ArrayList<>();
+        for (Path file : find(failures)) {
+            String name = file.getFileName().toString().replaceFirst("\\.ya?ml$", "");
+            Path other = names.putIfAbsent(name, file);
+            if (other != null) {
+                failures.add(new Failure(files.name(file), "name", files.name(other) + " has the same name"));
+                continue;
             }
-        } catch (IOException e) {
-            plugin.getLogger().severe("Could not extract default recipes from JAR: " + e.getMessage());
+            try {
+                recipes.add(reader.read(name, file));
+            } catch (NotReadyException e) {
+                waiting.add(files.name(file));
+                hooks.add(e.hook());
+            } catch (RecipeException e) {
+                e.problems().forEach(problem ->
+                        failures.add(new Failure(files.name(file), problem.field(), problem.message())));
+            }
         }
+
+        api.registry().remove(loaded);
+        // The server prefers the recipe added last: the highest priority goes last
+        recipes.sort(Comparator.comparingInt(CustomRecipe::priority));
+        Map<CustomRecipe, String> refused = api.registry().add(recipes);
+        refused.forEach((recipe, reason) -> failures.add(new Failure(files.name(names.get(recipe.name())), "name", reason)));
+        recipes.removeAll(refused.keySet());
+        loaded = List.copyOf(recipes);
+
+        Logger logger = api.plugin().getLogger();
+        failures.forEach(failure -> logger.warning("Recipe not loaded, " + failure));
+        logger.info(loaded.size() + " recipes loaded" + (waiting.isEmpty() ? "." : ", " + waiting.size() + " wait for the items of "
+                + String.join(", ", hooks) + "."));
+        return new LoadReport(loaded, failures, waiting);
     }
 
     /**
-     * Load all recipes from the configured folders and files
-     * @return The number of recipes loaded
+     * Loads the files again, for a reload command. This is the same as {@link #load()}.
+     *
+     * @return what was loaded, and what was not
      */
-    public int load() {
-        List<ItemRecipe> recipes = new ArrayList<>();
-
-        // Load from folders
-        for (File folder : folders) {
-            loadFromFolder(folder, recipes);
-        }
-
-        // Load from individual files
-        for (File file : files) {
-            loadRecipe(file, recipes);
-        }
-
-        // Sort recipes by priority (higher priority first)
-        recipes.sort((r1, r2) -> Integer.compare(r2.priority(), r1.priority()));
-
-        // Register sorted recipes
-        for (ItemRecipe recipe : recipes) {
-            api.addRecipe(recipe);
-        }
-
-        plugin.getLogger().info("Loaded " + recipes.size() + " recipes via RecipeLoader.");
-        return recipes.size();
-    }
-
-    /**
-     * Reload all recipes from the configured folders and files
-     * This will unregister all existing recipes and reload them
-     * @return The number of recipes loaded
-     */
-    public int reload() {
-        api.unregisterRecipes();
+    public @NotNull LoadReport reload() {
         return load();
     }
 
-    /**
-     * Load all recipes from a folder (recursive)
-     * @param folder The folder to load recipes from
-     * @param recipes The list to add loaded recipes to
-     */
-    private void loadFromFolder(File folder, List<ItemRecipe> recipes) {
-        try (Stream<Path> stream = Files.walk(folder.toPath())) {
-            List<File> ymlFiles = stream.map(Path::toFile)
-                    .filter(File::isFile)
-                    .filter(f -> f.getName().endsWith(".yml"))
-                    .toList();
-
-            for (File file : ymlFiles) {
-                loadRecipe(file, recipes);
-            }
-        } catch (IOException exception) {
-            plugin.getLogger().severe("Could not load recipes from folder " + folder.getAbsolutePath() + ": " + exception.getMessage());
-        }
-    }
-
-    /**
-     * Load a recipe from a file
-     * @param file The file to load the recipe from
-     * @param recipes The list to add the loaded recipe to
-     */
-    private void loadRecipe(File file, List<ItemRecipe> recipes) {
-        try {
-            YamlConfiguration configuration = YamlConfiguration.loadConfiguration(file);
-            ItemRecipe recipe = new RecipeConfiguration(file.getName().replace(".yml", ""), configuration)
-                    .build();
-            recipes.add(recipe);
-        } catch (Exception e) {
-            plugin.getLogger().severe("Could not load recipe from file " + file.getAbsolutePath() + ": " + e.getMessage());
-            if (api.isDebug()) {
-                e.printStackTrace();
+    private Set<Path> find(List<Failure> failures) {
+        // The same file can be found by several paths
+        Set<Path> found = new LinkedHashSet<>();
+        for (String folder : folders) {
+            try {
+                found.addAll(files.folder(folder));
+            } catch (IOException e) {
+                failures.add(new Failure(folder, "folder", e.getMessage()));
             }
         }
+        for (String file : single) {
+            try {
+                found.add(files.file(file));
+            } catch (IOException e) {
+                failures.add(new Failure(file, "file", e.getMessage()));
+            }
+        }
+        return found;
     }
 }

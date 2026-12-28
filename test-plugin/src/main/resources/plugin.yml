@@ -1,4 +1,12 @@
 name: test-plugin
-version: '1.0-SNAPSHOT'
+version: '${version}'
 main: fr.traqueur.testplugin.TestPlugin
 api-version: '1.21'
+softdepend: [ItemsAdder, Nexo, Oraxen, CraftEngine]
+commands:
+  itemtext:
+    description: Gives the text of the item in hand
+  reloadrecipes:
+    description: Loads the recipe files again
+  magicpaper:
+    description: Gives the custom item of the examples

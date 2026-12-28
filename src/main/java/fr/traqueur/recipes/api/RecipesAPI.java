@@ -1,148 +1,241 @@
 package fr.traqueur.recipes.api;
 
-import fr.traqueur.recipes.api.hook.Hook;
-import fr.traqueur.recipes.impl.PrepareCraftListener;
-import fr.traqueur.recipes.impl.domains.ItemRecipe;
-import fr.traqueur.recipes.impl.domains.recipes.RecipeBuilder;
-import fr.traqueur.recipes.impl.updater.Updater;
+import fr.traqueur.recipes.internal.hook.Hooks;
+import fr.traqueur.recipes.internal.item.ItemParser;
+import fr.traqueur.recipes.internal.item.ItemTextCommand;
+import fr.traqueur.recipes.internal.server.RecipeRegistry;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
+import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
- * RecipesAPI is the main class of the API
- * It allows you to create and manage recipes
+ * The entry point of the library. A plugin creates one when it is enabled, and keeps it. It must be used from the main
+ * thread.
+ *
+ * <pre>{@code
+ * RecipesAPI api = new RecipesAPI(this, false);
+ * api.shaped("diamond_from_dirt")
+ *         .pattern("DD", "DD")
+ *         .ingredient('D', Material.DIRT)
+ *         .result(Material.DIAMOND)
+ *         .register();
+ * }</pre>
  */
 public final class RecipesAPI {
 
-    /**
-     * The plugin instance
-     */
-    private final Plugin plugin;
+    private final RecipeRegistry registry;
+    private final Hooks hooks;
+    private final ItemParser items;
 
     /**
-     * If the debug mode is enabled
+     * Creates the library for a plugin.
+     *
+     * @param plugin the plugin that owns the recipes
+     * @param debug  whether to log why a recipe is accepted or refused
      */
-    private final boolean debug;
-
-    /**
-     * The list of recipes
-     */
-    private final List<ItemRecipe> recipes;
-
-    /**
-     * Create a new instance of RecipesAPI
-     * @param plugin The plugin instance
-     * @param debug If the debug mode is enabled
-     */
-    public RecipesAPI(Plugin plugin, boolean debug) {
-        this.debug = debug;
-        this.plugin = plugin;
-        this.recipes = new ArrayList<>();
-
-        RecipeType.registerPlugin(plugin);
-
-        plugin.getServer().getPluginManager().registerEvents(new PrepareCraftListener(this), plugin);
-
-        if(this.debug) {
-            Hook.HOOKS.stream()
-                    .filter(Hook::isEnable)
-                    .forEach(hook -> this.plugin.getLogger().info("Hook enabled: " + hook.getPluginName()));
-
-            Updater.update("RecipesAPI");
-        }
+    public RecipesAPI(@NotNull Plugin plugin, boolean debug) {
+        this.registry = new RecipeRegistry(plugin, debug);
+        this.hooks = new Hooks(plugin);
+        this.items = new ItemParser(hooks);
+        registry.listen();
     }
 
     /**
-     * Unregister all the recipes in the list of recipes from the server
+     * Starts a recipe of the crafting table, with a pattern.
+     *
+     * @param name the name of the recipe, unique for the plugin
+     * @return the builder
      */
-    public void unregisterRecipes() {
-        for (ItemRecipe recipe : recipes) {
-            plugin.getServer().removeRecipe(recipe.getKey());
-        }
-        recipes.clear();
+    public @NotNull ShapedBuilder shaped(@NotNull String name) {
+        return new ShapedBuilder(this, name);
     }
 
     /**
-     * Add a recipe to the list of recipes
-     * @param recipe The recipe to add
+     * Starts a recipe of the crafting table, in any order.
+     *
+     * @param name the name of the recipe, unique for the plugin
+     * @return the builder
      */
-    public void addRecipe(ItemRecipe recipe) {
-        if (recipes.stream().anyMatch(r -> r.getKey().equals(recipe.getKey()))) {
-            throw new IllegalArgumentException("Recipe already registered");
-        }
-        this.recipes.add(recipe);
-        if(plugin.getServer().getRecipe(recipe.getKey()) == null) {
-            plugin.getServer().addRecipe(recipe.toBukkitRecipe());
-        }
-        if(this.debug) {
-            plugin.getLogger().info("Registering recipe: " + recipe.getKey());
-        }
+    public @NotNull ShapelessBuilder shapeless(@NotNull String name) {
+        return new ShapelessBuilder(this, name);
     }
 
     /**
-     * Remove a recipe from the list of recipes
-     * @param recipe The recipe to remove
+     * Starts a recipe of the furnace.
+     *
+     * @param name the name of the recipe, unique for the plugin
+     * @return the builder
      */
-    public void removeRecipe(ItemRecipe recipe) {
-        plugin.getServer().removeRecipe(recipe.getKey());
-        this.recipes.remove(recipe);
-        if(this.debug) {
-            plugin.getLogger().info("Unregistering recipe: " + recipe.getKey());
-        }
+    public @NotNull CookingBuilder smelting(@NotNull String name) {
+        return new CookingBuilder(this, RecipeType.SMELTING, name);
     }
 
     /**
-     * Get the list of recipes
-     * @return The list of recipes
+     * Starts a recipe of the blast furnace.
+     *
+     * @param name the name of the recipe, unique for the plugin
+     * @return the builder
      */
-    public List<ItemRecipe> getRecipes() {
-        return recipes;
+    public @NotNull CookingBuilder blasting(@NotNull String name) {
+        return new CookingBuilder(this, RecipeType.BLASTING, name);
     }
 
     /**
-     * Get the plugin instance
-     * @return The plugin instance
+     * Starts a recipe of the smoker.
+     *
+     * @param name the name of the recipe, unique for the plugin
+     * @return the builder
      */
-    public Plugin getPlugin() {
-        return plugin;
+    public @NotNull CookingBuilder smoking(@NotNull String name) {
+        return new CookingBuilder(this, RecipeType.SMOKING, name);
     }
 
     /**
-     * Get if the debug mode is enabled
-     * @return If the debug mode is enabled
+     * Starts a recipe of the campfire.
+     *
+     * @param name the name of the recipe, unique for the plugin
+     * @return the builder
      */
-    public boolean isDebug() {
-        return debug;
+    public @NotNull CookingBuilder campfire(@NotNull String name) {
+        return new CookingBuilder(this, RecipeType.CAMPFIRE, name);
     }
 
     /**
-     * Log a debug message
-     * @param message The message to log
-     * @param args The arguments to format the message
+     * Starts a recipe of the stonecutter.
+     *
+     * @param name the name of the recipe, unique for the plugin
+     * @return the builder
      */
-    public void debug(String message, Object... args) {
-        String formattedMessage = String.format(message, args);
-        if (debug) {
-            this.plugin.getLogger().info(formattedMessage);
-        }
+    public @NotNull StonecuttingBuilder stonecutting(@NotNull String name) {
+        return new StonecuttingBuilder(this, name);
     }
 
     /**
-     * Create a new RecipeLoader instance for custom recipe loading
-     * @return A new RecipeLoader instance
+     * Starts a recipe of the smithing table.
+     *
+     * @param name the name of the recipe, unique for the plugin
+     * @return the builder
      */
-    public RecipeLoader createLoader() {
-        return new RecipeLoader(plugin, this);
+    public @NotNull SmithingBuilder smithing(@NotNull String name) {
+        return new SmithingBuilder(this, name);
     }
 
     /**
-     * Create a new blank {@link RecipeBuilder} ready to be configured.
-     * Shortcut for {@code new RecipeBuilder()}.
-     * @return a fresh RecipeBuilder
+     * Reads an ingredient from a text, as in a recipe file: {@code stone}, {@code #planks} for a tag,
+     * {@code nexo:my_item} for the item of a plugin, or an item as the {@code /give} command writes it:
+     * {@code paper[custom_model_data={floats:[1f]}]}.
+     *
+     * @param text the text of the item
+     * @return the ingredient
+     * @throws IllegalArgumentException when no item has this text
      */
-    public RecipeBuilder recipe() {
-        return new RecipeBuilder();
+    public @NotNull Ingredient ingredient(@NotNull String text) {
+        return items.ingredient(text);
+    }
+
+    /**
+     * Writes an item as a text for a recipe file, such as {@code paper[minecraft:custom_model_data={floats:[1.0f]}]}.
+     *
+     * @param item the item, whose amount is ignored
+     * @return the text, that {@link #ingredient(String)} can read
+     */
+    public @NotNull String itemText(@NotNull ItemStack item) {
+        return ItemParser.text(item);
+    }
+
+    /**
+     * Creates a command that gives the text of the item in hand, ready to be copied into a recipe file. The plugin
+     * chooses the name of the command and its permission.
+     *
+     * @return what to give to {@code PluginCommand#setExecutor}
+     */
+    public @NotNull CommandExecutor itemTextCommand() {
+        return new ItemTextCommand();
+    }
+
+    /**
+     * Makes the items of a plugin usable in recipes, as {@code name:id}. It must be done before the recipes that use
+     * them are loaded. The hooks of ItemsAdder, Nexo, Oraxen and CraftEngine are already there.
+     *
+     * @param hook the hook, which replaces the one of the same name
+     */
+    public void registerHook(@NotNull Hook hook) {
+        hooks.add(hook);
+    }
+
+    /**
+     * Creates a loader of recipe files.
+     *
+     * @return the loader
+     */
+    public @NotNull RecipeLoader createLoader() {
+        return new RecipeLoader(this);
+    }
+
+    /**
+     * Adds a recipe to the server.
+     *
+     * @param recipe the recipe
+     * @throws IllegalArgumentException when a recipe has the same name, or when the server refuses it
+     */
+    public void register(@NotNull CustomRecipe recipe) {
+        registry.add(List.of(recipe)).values().forEach(reason -> {
+            throw new IllegalArgumentException(reason);
+        });
+    }
+
+    /**
+     * Removes a recipe from the server. Does nothing when it is not there.
+     *
+     * @param recipe the recipe
+     */
+    public void unregister(@NotNull CustomRecipe recipe) {
+        registry.remove(List.of(recipe));
+    }
+
+    /**
+     * Removes all the recipes of this instance from the server.
+     */
+    public void unregisterAll() {
+        registry.remove(registry.all());
+    }
+
+    /**
+     * Lists the recipes, the highest priority first.
+     *
+     * @return the recipes, in a list that cannot be changed
+     */
+    public @NotNull List<CustomRecipe> recipes() {
+        return registry.all();
+    }
+
+    /**
+     * Finds a recipe.
+     *
+     * @param name the name of the recipe
+     * @return the recipe
+     */
+    public @NotNull Optional<CustomRecipe> recipe(@NotNull String name) {
+        return registry.all().stream().filter(recipe -> recipe.name().equals(name)).findFirst();
+    }
+
+    Plugin plugin() {
+        return registry.plugin();
+    }
+
+    Hooks hooks() {
+        return hooks;
+    }
+
+    ItemParser items() {
+        return items;
+    }
+
+    RecipeRegistry registry() {
+        return registry;
     }
 }
