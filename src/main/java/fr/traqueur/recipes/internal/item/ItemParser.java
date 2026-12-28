@@ -115,7 +115,15 @@ public final class ItemParser {
     private record HookItem(Hook hook, String id) {
 
         private ItemStack create(Player player) {
-            ItemStack item = hook.item(id, player);
+            ItemStack item;
+            try {
+                item = hook.item(id, player);
+            } catch (LinkageError e) {
+                throw new IllegalArgumentException("the classes of " + hook.name() + " cannot be reached: put RecipesAPI in the "
+                        + "jar of your plugin, and " + hook.name() + " in its softdepend", e);
+            } catch (RuntimeException e) {
+                throw new IllegalArgumentException(hook.name() + " cannot create \"" + id + "\": " + e.getMessage(), e);
+            }
             if (item == null || item.getType() == Material.AIR) {
                 if (hook instanceof IncludedHook included && !included.isReady()) {
                     throw new NotReadyException(hook.name(), id);

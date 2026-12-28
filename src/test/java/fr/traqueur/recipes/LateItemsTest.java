@@ -3,10 +3,12 @@ package fr.traqueur.recipes;
 import com.nexomc.nexo.api.NexoItems;
 import com.nexomc.nexo.api.events.NexoItemsLoadedEvent;
 import com.nexomc.nexo.items.ItemBuilder;
+import fr.traqueur.recipes.api.Hook;
 import fr.traqueur.recipes.api.LoadReport;
 import fr.traqueur.recipes.api.RecipeLoader;
 import fr.traqueur.recipes.api.RecipesAPI;
 import fr.traqueur.recipes.support.FakeServer;
+import fr.traqueur.recipes.support.Fakes;
 import io.papermc.paper.event.server.ServerResourcesReloadedEvent;
 import org.bukkit.Keyed;
 import org.bukkit.Material;
@@ -19,6 +21,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -73,6 +76,29 @@ class LateItemsTest {
         LoadReport report = loader.load();
         assertEquals(List.of(), report.waiting());
         assertEquals(List.of("result"), report.failures().stream().map(LoadReport.Failure::field).toList());
+    }
+
+    @Test
+    void aHookThatFailsDoesNotStopTheOtherFiles() throws IOException {
+        api.registerHook(failing("bad", () -> new IllegalStateException("no settings")));
+        api.registerHook(failing("far", () -> new NoClassDefFoundError("Item")));
+        write("a", "bad:gem", "diamond");
+        write("b", "far:gem", "diamond");
+        LoadReport report = loader.load();
+        assertEquals(List.of("test:plain"), server());
+        assertEquals("bad cannot create \"gem\": no settings", report.failures().get(0).message());
+        assertTrue(report.failures().get(1).message().startsWith("the classes of far cannot be reached"));
+    }
+
+    private static Hook failing(String name, Supplier<Throwable> error) {
+        return Fakes.of(Hook.class, Map.of("name", args -> name, "item", args -> {
+            throw LateItemsTest.<RuntimeException>unchecked(error.get());
+        }));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T extends Throwable> T unchecked(Throwable error) throws T {
+        throw (T) error;
     }
 
     @Test
