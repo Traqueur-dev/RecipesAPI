@@ -70,7 +70,8 @@ public final class RecipeLoader {
      * Reads the files and adds their recipes to the server. The recipes that this loader added before are removed
      * first, the other ones are not touched. The problems are also written in the log.
      *
-     * <p>The files that use an item of ItemsAdder, Nexo or Oraxen are loaded again each time this plugin loads its items.
+     * <p>The files that use an item of ItemsAdder, Nexo, Oraxen or CraftEngine are loaded again each time this
+     * plugin loads its items.
      *
      * @return what was loaded, and what was not
      */

@@ -42,6 +42,9 @@ repositories {
     maven("https://repo.oraxen.com/releases") {
         content { includeGroup("io.th0rgal") }
     }
+    maven("https://repo.momirealms.net/releases/") {
+        content { includeGroup("net.momirealms") }
+    }
 }
 
 dependencies {
@@ -54,6 +57,8 @@ dependencies {
     compileOnly("com.nexomc:nexo:1.31.0") { isTransitive = false }
     compileOnly("io.th0rgal:oraxen:1.191.0") { isTransitive = false }
     compileOnly("beer.devs:itemsadder-api:4.0.17") { isTransitive = false }
+    compileOnly("net.momirealms:craft-engine-bukkit:26.12.1") { isTransitive = false }
+    compileOnly("net.momirealms:craft-engine-core:26.12.1") { isTransitive = false }
 
     testImplementation("org.spigotmc:spigot-api:1.21-R0.1-SNAPSHOT")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.0")
