@@ -17,6 +17,7 @@ public final class Hooks {
     /** By exact name of plugin: Spigot looks them up with their case. */
     private static final Map<String, Supplier<Hook>> INCLUDED = Map.of(
             "ItemsAdder", ItemsAdderHook::new,
+            "Nexo", NexoHook::new,
             "Oraxen", OraxenHook::new);
 
     private final PluginManager plugins;

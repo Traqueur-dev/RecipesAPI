@@ -67,7 +67,7 @@ public abstract sealed class RecipeBuilder<B extends RecipeBuilder<B>>
      * @return this builder
      */
     public @NotNull B result(@NotNull String item) {
-        return attempt("result", () -> result(api.items().result(item)));
+        return attempt("result", () -> result(api.items().item(item)));
     }
 
     /**

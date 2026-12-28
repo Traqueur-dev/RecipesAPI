@@ -3,6 +3,9 @@ package fr.traqueur.recipes.api;
 import fr.traqueur.recipes.internal.RecipeRegistry;
 import fr.traqueur.recipes.internal.hook.Hooks;
 import fr.traqueur.recipes.internal.item.ItemParser;
+import fr.traqueur.recipes.internal.item.ItemTextCommand;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.NotNull;
 
@@ -122,7 +125,9 @@ public final class RecipesAPI {
     }
 
     /**
-     * Reads an ingredient from a text, as in a recipe file.
+     * Reads an ingredient from a text, as in a recipe file: {@code stone}, {@code #planks} for a tag,
+     * {@code nexo:my_item} for the item of a plugin, or an item as the {@code /give} command writes it:
+     * {@code paper[custom_model_data={floats:[1f]}]}.
      *
      * @param text the text of the item
      * @return the ingredient
@@ -133,8 +138,28 @@ public final class RecipesAPI {
     }
 
     /**
+     * Writes an item as a text for a recipe file, such as {@code paper[minecraft:custom_model_data={floats:[1.0f]}]}.
+     *
+     * @param item the item, whose amount is ignored
+     * @return the text, that {@link #ingredient(String)} can read
+     */
+    public @NotNull String itemText(@NotNull ItemStack item) {
+        return ItemParser.text(item);
+    }
+
+    /**
+     * Creates a command that gives the text of the item in hand, ready to be copied into a recipe file. The plugin
+     * chooses the name of the command and its permission.
+     *
+     * @return what to give to {@code PluginCommand#setExecutor}
+     */
+    public @NotNull CommandExecutor itemTextCommand() {
+        return new ItemTextCommand();
+    }
+
+    /**
      * Makes the items of a plugin usable in recipes, as {@code name:id}. It must be done before the recipes that use
-     * them are loaded. The hooks of ItemsAdder and Oraxen are already there.
+     * them are loaded. The hooks of ItemsAdder, Nexo and Oraxen are already there.
      *
      * @param hook the hook, which replaces the one of the same name
      */
