@@ -30,7 +30,7 @@ class BuilderTest {
 
     @BeforeEach
     void setUp() {
-        FakeServer.RECIPES.clear();
+        FakeServer.reset();
         api = new RecipesAPI(FakeServer.plugin("Test"), false);
     }
 

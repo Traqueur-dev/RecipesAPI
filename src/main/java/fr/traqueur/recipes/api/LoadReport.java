@@ -9,22 +9,27 @@ import java.util.List;
  *
  * @param loaded   the recipes that are now on the server
  * @param failures what is wrong in the other files
+ * @param waiting  the files that need an item that ItemsAdder, Nexo or Oraxen has not loaded yet. They are loaded as soon
+ *                 as it is there
  */
-public record LoadReport(@NotNull List<CustomRecipe> loaded, @NotNull List<Failure> failures) {
+public record LoadReport(@NotNull List<CustomRecipe> loaded, @NotNull List<Failure> failures,
+                         @NotNull List<String> waiting) {
 
     /**
      * Copies the lists.
      *
      * @param loaded   the recipes that are now on the server
      * @param failures what is wrong in the other files
+     * @param waiting  the files that wait for an item
      */
     public LoadReport {
+        waiting = List.copyOf(waiting);
         loaded = List.copyOf(loaded);
         failures = List.copyOf(failures);
     }
 
     /**
-     * Tells whether every file was loaded.
+     * Tells whether no file is wrong.
      *
      * @return true when there is no failure
      */

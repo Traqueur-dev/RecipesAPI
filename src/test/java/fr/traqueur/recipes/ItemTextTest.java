@@ -24,6 +24,7 @@ class ItemTextTest {
 
     @BeforeEach
     void setUp() {
+        FakeServer.reset();
         api = new RecipesAPI(FakeServer.plugin("Test"), false);
     }
 

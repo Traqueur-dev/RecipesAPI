@@ -3,6 +3,8 @@ package fr.traqueur.recipes.internal.item;
 import fr.traqueur.recipes.api.Hook;
 import fr.traqueur.recipes.api.Ingredient;
 import fr.traqueur.recipes.internal.hook.Hooks;
+import fr.traqueur.recipes.internal.hook.IncludedHook;
+import fr.traqueur.recipes.internal.hook.NotReadyException;
 import fr.traqueur.recipes.internal.ingredient.HookIngredient;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -115,6 +117,9 @@ public final class ItemParser {
         private ItemStack create(Player player) {
             ItemStack item = hook.item(id, player);
             if (item == null || item.getType() == Material.AIR) {
+                if (hook instanceof IncludedHook included && !included.isReady()) {
+                    throw new NotReadyException(hook.name(), id);
+                }
                 throw new IllegalArgumentException(hook.name() + " has no item \"" + id + "\"");
             }
             return item;

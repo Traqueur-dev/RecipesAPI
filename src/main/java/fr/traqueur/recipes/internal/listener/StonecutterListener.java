@@ -2,7 +2,7 @@ package fr.traqueur.recipes.internal.listener;
 
 import fr.traqueur.recipes.api.CustomRecipe;
 import fr.traqueur.recipes.api.RecipeType;
-import fr.traqueur.recipes.internal.RecipeRegistry;
+import fr.traqueur.recipes.internal.server.RecipeRegistry;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;

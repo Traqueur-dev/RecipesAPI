@@ -1,6 +1,7 @@
 package fr.traqueur.recipes.internal.loader;
 
 import fr.traqueur.recipes.api.RecipeException.Problem;
+import fr.traqueur.recipes.internal.hook.NotReadyException;
 import org.bukkit.configuration.ConfigurationSection;
 
 import java.util.ArrayList;
@@ -21,20 +22,36 @@ final class Fields {
     private final String prefix;
     private final Map<String, Object> values;
     private final List<Problem> problems;
+    /** The items that their plugin has not loaded yet, by field. */
+    private final Map<String, NotReadyException> waiting;
     private final Set<String> read = new LinkedHashSet<>();
 
-    private Fields(String prefix, Map<String, Object> values, List<Problem> problems) {
+    private Fields(String prefix, Map<String, Object> values, List<Problem> problems,
+                   Map<String, NotReadyException> waiting) {
+        this.waiting = waiting;
         this.prefix = prefix;
         this.values = values;
         this.problems = problems;
     }
 
     static Fields of(ConfigurationSection file, List<Problem> problems) {
-        return new Fields("", file.getValues(false), problems);
+        return new Fields("", file.getValues(false), problems, new LinkedHashMap<>());
     }
 
     void problem(String field, String message) {
         problems.add(new Problem(prefix + field, message));
+    }
+
+    void waitFor(String field, NotReadyException reason) {
+        waiting.put(prefix + field, reason);
+    }
+
+    NotReadyException waiting() {
+        return waiting.values().stream().findFirst().orElse(null);
+    }
+
+    Set<String> waitingFields() {
+        return waiting.keySet();
     }
 
     /** Reports the fields that were never asked for. */
@@ -115,7 +132,7 @@ final class Fields {
         } else {
             return null;
         }
-        return new Fields(prefix + field + ".", inside, problems);
+        return new Fields(prefix + field + ".", inside, problems, waiting);
     }
 
     Set<String> names() {

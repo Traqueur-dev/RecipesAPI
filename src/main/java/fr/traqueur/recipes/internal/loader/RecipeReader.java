@@ -12,10 +12,12 @@ import fr.traqueur.recipes.api.ShapedBuilder;
 import fr.traqueur.recipes.api.ShapelessBuilder;
 import fr.traqueur.recipes.api.SmithingBuilder;
 import fr.traqueur.recipes.api.StonecuttingBuilder;
+import fr.traqueur.recipes.internal.hook.NotReadyException;
 import fr.traqueur.recipes.internal.item.ItemParser;
 import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.recipe.CookingBookCategory;
 import org.bukkit.inventory.recipe.CraftingBookCategory;
@@ -30,6 +32,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -56,7 +59,8 @@ public final class RecipeReader {
     }
 
     /**
-     * @throws RecipeException with every problem of the file
+     * @throws RecipeException   with every problem of the file
+     * @throws NotReadyException when nothing is wrong, except that a plugin has not loaded its items yet
      */
     public CustomRecipe read(String name, Path file) {
         YamlConfiguration yaml = new YamlConfiguration();
@@ -84,17 +88,22 @@ public final class RecipeReader {
         fields.end("a " + type.name().toLowerCase(Locale.ROOT) + " recipe");
 
         CustomRecipe recipe = null;
+        NotReadyException waiting = fields.waiting();
         try {
             recipe = builder.build();
         } catch (RecipeException e) {
             // A value that could not be read is missing for the builder: report it once
             Set<String> known = problems.stream().map(Problem::field).collect(Collectors.toSet());
+            known.addAll(fields.waitingFields());
             e.problems().stream()
                     .filter(problem -> known.stream().noneMatch(field -> (field + ".").startsWith(problem.field() + ".")))
                     .forEach(problems::add);
         }
         if (!problems.isEmpty()) {
             throw new RecipeException(name, problems);
+        }
+        if (waiting != null) {
+            throw waiting;
         }
         return recipe;
     }
@@ -247,21 +256,30 @@ public final class RecipeReader {
             fields.problem("result", "must be an item, not a list");
         } else if (part == null) {
             if (value != null) {
-                attempt(fields, "result", () -> builder.result(items.item(value.toString())));
+                attempt(fields, "result", () -> result(builder, value.toString()));
             }
         } else {
             if (part.value("item") == null) {
                 part.problem("item", "is missing");
             }
-            part.text("item", item -> attempt(part, "item", () -> builder.result(items.item(item))));
+            part.text("item", item -> attempt(part, "item", () -> result(builder, item)));
             part.integer("amount", builder::amount);
             part.end("a result");
         }
     }
 
+    private void result(RecipeBuilder<?> builder, String text) {
+        Function<Player, ItemStack> item = items.item(text);
+        // Reports an unknown item here, with its field
+        item.apply(null);
+        builder.result(item);
+    }
+
     private static void attempt(Fields fields, String field, Runnable action) {
         try {
             action.run();
+        } catch (NotReadyException e) {
+            fields.waitFor(field, e);
         } catch (IllegalArgumentException e) {
             fields.problem(field, e.getMessage());
         }
