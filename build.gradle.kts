@@ -57,16 +57,6 @@ java {
     withJavadocJar()
 }
 
-// The version, readable at runtime. Generated under build/, never in the sources
-val versionProperties = tasks.register<WriteProperties>("generateVersionProperties") {
-    destinationFile.set(layout.buildDirectory.file("generated/version/recipeapi.properties"))
-    property("version", project.version.toString())
-}
-
-tasks.processResources {
-    from(versionProperties)
-}
-
 tasks.jar {
     manifest {
         attributes["Implementation-Version"] = project.version.toString()
