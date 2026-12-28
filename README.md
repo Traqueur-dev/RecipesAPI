@@ -8,6 +8,8 @@
 
 **Custom recipes for Spigot and Paper plugins, in code or in YAML, with your own items as ingredients.**
 
+https://github.com/user-attachments/assets/84c96040-4ac4-402c-be20-21b3ca6d3884
+
 The server only looks at the material of an ingredient. RecipesAPI checks the whole item: your magic paper works in the
 recipe, an ordinary paper does not. It does so in the crafting table, the crafter, every furnace, the campfire, the
 stonecutter and the smithing table.
