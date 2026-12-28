@@ -1,6 +1,7 @@
 package fr.traqueur.recipes.api;
 
 import fr.traqueur.recipes.api.LoadReport.Failure;
+import fr.traqueur.recipes.internal.hook.NotReadyException;
 import fr.traqueur.recipes.internal.loader.RecipeFiles;
 import fr.traqueur.recipes.internal.loader.RecipeReader;
 import org.jetbrains.annotations.NotNull;
@@ -14,6 +15,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.logging.Logger;
 
 /**
@@ -33,6 +35,7 @@ public final class RecipeLoader {
     private final Set<String> folders = new LinkedHashSet<>();
     private final Set<String> single = new LinkedHashSet<>();
     private List<CustomRecipe> loaded = List.of();
+    private boolean listening;
 
     RecipeLoader(RecipesAPI api) {
         this.api = api;
@@ -67,10 +70,18 @@ public final class RecipeLoader {
      * Reads the files and adds their recipes to the server. The recipes that this loader added before are removed
      * first, the other ones are not touched. The problems are also written in the log.
      *
+     * <p>The files that use an item of ItemsAdder, Nexo or Oraxen are loaded again each time this plugin loads its items.
+     *
      * @return what was loaded, and what was not
      */
     public @NotNull LoadReport load() {
+        if (!listening) {
+            listening = true;
+            api.hooks().onItemsLoaded(this::load);
+        }
         List<Failure> failures = new ArrayList<>();
+        List<String> waiting = new ArrayList<>();
+        Set<String> hooks = new TreeSet<>();
         Map<String, Path> names = new LinkedHashMap<>();
         List<CustomRecipe> recipes = new ArrayList<>();
         for (Path file : find(failures)) {
@@ -82,30 +93,28 @@ public final class RecipeLoader {
             }
             try {
                 recipes.add(reader.read(name, file));
+            } catch (NotReadyException e) {
+                waiting.add(files.name(file));
+                hooks.add(e.hook());
             } catch (RecipeException e) {
                 e.problems().forEach(problem ->
                         failures.add(new Failure(files.name(file), problem.field(), problem.message())));
             }
         }
 
-        loaded.forEach(api::unregister);
+        api.registry().remove(loaded);
         // The server prefers the recipe added last: the highest priority goes last
         recipes.sort(Comparator.comparingInt(CustomRecipe::priority));
-        List<CustomRecipe> added = new ArrayList<>();
-        for (CustomRecipe recipe : recipes) {
-            try {
-                api.register(recipe);
-                added.add(recipe);
-            } catch (IllegalArgumentException | IllegalStateException e) {
-                failures.add(new Failure(files.name(names.get(recipe.name())), "name", e.getMessage()));
-            }
-        }
-        loaded = List.copyOf(added);
+        Map<CustomRecipe, String> refused = api.registry().add(recipes);
+        refused.forEach((recipe, reason) -> failures.add(new Failure(files.name(names.get(recipe.name())), "name", reason)));
+        recipes.removeAll(refused.keySet());
+        loaded = List.copyOf(recipes);
 
         Logger logger = api.plugin().getLogger();
         failures.forEach(failure -> logger.warning("Recipe not loaded, " + failure));
-        logger.info(added.size() + " recipes loaded.");
-        return new LoadReport(added, failures);
+        logger.info(loaded.size() + " recipes loaded" + (waiting.isEmpty() ? "." : ", " + waiting.size() + " wait for the items of "
+                + String.join(", ", hooks) + "."));
+        return new LoadReport(loaded, failures, waiting);
     }
 
     /**

@@ -1,14 +1,13 @@
 package fr.traqueur.recipes.internal.hook;
 
 import dev.lone.itemsadder.api.CustomStack;
-import fr.traqueur.recipes.api.Hook;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 /**
  * The items of ItemsAdder: {@code itemsadder:namespace:id}.
  */
-final class ItemsAdderHook implements Hook {
+final class ItemsAdderHook implements IncludedHook {
 
     @Override
     public String name() {
@@ -19,6 +18,11 @@ final class ItemsAdderHook implements Hook {
     public ItemStack item(String id, Player player) {
         CustomStack stack = CustomStack.getInstance(id);
         return stack == null ? null : stack.getItemStack();
+    }
+
+    @Override
+    public boolean isReady() {
+        return !CustomStack.getNamespacedIdsInRegistry().isEmpty();
     }
 
     @Override

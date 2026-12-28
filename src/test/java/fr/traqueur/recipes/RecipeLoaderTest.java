@@ -39,7 +39,7 @@ class RecipeLoaderTest {
 
     @BeforeEach
     void setUp() {
-        FakeServer.RECIPES.clear();
+        FakeServer.reset();
         api = new RecipesAPI(FakeServer.plugin("Test", data, Map.of("recipes/default.yml", SIMPLE)), false);
         loader = api.createLoader().addFolder("recipes");
     }

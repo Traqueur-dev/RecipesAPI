@@ -32,7 +32,7 @@ class RecipeSelectionTest {
 
     @BeforeEach
     void setUp() {
-        FakeServer.RECIPES.clear();
+        FakeServer.reset();
         api = new RecipesAPI(FakeServer.plugin("Test"), false);
         listener = FakeServer.listener(CraftingListener.class);
     }

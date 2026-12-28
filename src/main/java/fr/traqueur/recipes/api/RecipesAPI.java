@@ -1,9 +1,9 @@
 package fr.traqueur.recipes.api;
 
-import fr.traqueur.recipes.internal.RecipeRegistry;
 import fr.traqueur.recipes.internal.hook.Hooks;
 import fr.traqueur.recipes.internal.item.ItemParser;
 import fr.traqueur.recipes.internal.item.ItemTextCommand;
+import fr.traqueur.recipes.internal.server.RecipeRegistry;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
@@ -39,7 +39,7 @@ public final class RecipesAPI {
      */
     public RecipesAPI(@NotNull Plugin plugin, boolean debug) {
         this.registry = new RecipeRegistry(plugin, debug);
-        this.hooks = new Hooks(plugin.getServer().getPluginManager());
+        this.hooks = new Hooks(plugin);
         this.items = new ItemParser(hooks);
         registry.listen();
     }
@@ -180,10 +180,12 @@ public final class RecipesAPI {
      * Adds a recipe to the server.
      *
      * @param recipe the recipe
-     * @throws IllegalArgumentException when a recipe has the same name
+     * @throws IllegalArgumentException when a recipe has the same name, or when the server refuses it
      */
     public void register(@NotNull CustomRecipe recipe) {
-        registry.add(recipe);
+        registry.add(List.of(recipe)).values().forEach(reason -> {
+            throw new IllegalArgumentException(reason);
+        });
     }
 
     /**
@@ -223,6 +225,10 @@ public final class RecipesAPI {
 
     Plugin plugin() {
         return registry.plugin();
+    }
+
+    Hooks hooks() {
+        return hooks;
     }
 
     ItemParser items() {
