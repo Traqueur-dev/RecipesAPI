@@ -1,8 +1,8 @@
 # Items of other plugins
 
-## ItemsAdder, Nexo and Oraxen
+## ItemsAdder, Nexo, Oraxen and CraftEngine
 
-They work without any code: write `itemsadder:namespace:id`, `nexo:id` or `oraxen:id`.
+They work without any code: write `itemsadder:namespace:id`, `nexo:id`, `oraxen:id` or `craftengine:namespace:id`.
 
 ```yaml
 type: shapeless
@@ -50,4 +50,4 @@ Then write `myplugin:my_item` in the recipes.
 - `player` is the player who crafts. It is null in a furnace or a crafter, and when the recipes are loaded.
 - `matches` is called each time a grid changes. Read an identifier in the persistent data, do not build the item again.
 - The id is everything after the first colon, so it can have colons too.
-- A hook with the name `nexo`, `itemsadder` or `oraxen` replaces the one of the library.
+- A hook with the name `nexo`, `itemsadder`, `oraxen` or `craftengine` replaces the one of the library.

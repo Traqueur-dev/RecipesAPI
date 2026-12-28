@@ -159,7 +159,7 @@ public final class RecipesAPI {
 
     /**
      * Makes the items of a plugin usable in recipes, as {@code name:id}. It must be done before the recipes that use
-     * them are loaded. The hooks of ItemsAdder, Nexo and Oraxen are already there.
+     * them are loaded. The hooks of ItemsAdder, Nexo, Oraxen and CraftEngine are already there.
      *
      * @param hook the hook, which replaces the one of the same name
      */

@@ -101,7 +101,7 @@ Recipe not loaded, recipes/lucky_diamond.yml: ingredients.2: no item is named "g
 - [Recipes in code](docs/code.md): the builders, the options of each type, the errors
 - [Recipe files](docs/files.md): the YAML format, field by field
 - [Items and ingredients](docs/items.md): how to write an item, how items are compared
-- [Items of other plugins](docs/hooks.md): ItemsAdder, Nexo, Oraxen, and your own items
+- [Items of other plugins](docs/hooks.md): ItemsAdder, Nexo, Oraxen, CraftEngine, and your own items
 - [How recipes are chosen](docs/behaviour.md): priorities, vanilla recipes, each block, known limits
 
 ## Contributing

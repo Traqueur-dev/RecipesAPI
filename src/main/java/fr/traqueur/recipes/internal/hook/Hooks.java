@@ -22,7 +22,8 @@ public final class Hooks {
     private static final List<Included> INCLUDED = List.of(
             new Included("ItemsAdder", ItemsAdderHook::new, "dev.lone.itemsadder.api.Events.ItemsAdderLoadDataEvent"),
             new Included("Nexo", NexoHook::new, "com.nexomc.nexo.api.events.NexoItemsLoadedEvent"),
-            new Included("Oraxen", OraxenHook::new, "io.th0rgal.oraxen.api.events.OraxenItemsLoadedEvent"));
+            new Included("Oraxen", OraxenHook::new, "io.th0rgal.oraxen.api.events.OraxenItemsLoadedEvent"),
+            new Included("CraftEngine", CraftEngineHook::new, "net.momirealms.craftengine.bukkit.api.event.CraftEngineReloadEvent"));
 
     private final Plugin plugin;
     private final Map<String, Hook> hooks = new HashMap<>();

@@ -15,9 +15,9 @@ without a change: [MIGRATING.md](MIGRATING.md) lists everything. This is a relea
 - `RecipeLoader.load()` returns a report with the file, the field and the message of each problem.
 - `Ingredient.byKey` compares one key of the persistent data only.
 - `itemText` and `itemTextCommand` give the text of an item for a recipe file.
-- The items of Nexo.
-- The recipes that use ItemsAdder, Nexo or Oraxen wait for the items of these plugins, and are loaded again when they
-  reload.
+- The items of Nexo and CraftEngine.
+- The recipes that use ItemsAdder, Nexo, Oraxen or CraftEngine wait for the items of these plugins, and are loaded
+  again when they reload.
 - The recipes come back after `/minecraft:reload` on Paper.
 - Many recipes are added at once on Paper 26.3 or later.
 

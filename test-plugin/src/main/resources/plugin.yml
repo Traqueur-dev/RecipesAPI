@@ -2,7 +2,7 @@ name: test-plugin
 version: '${version}'
 main: fr.traqueur.testplugin.TestPlugin
 api-version: '1.21'
-softdepend: [ItemsAdder, Nexo, Oraxen]
+softdepend: [ItemsAdder, Nexo, Oraxen, CraftEngine]
 commands:
   itemtext:
     description: Gives the text of the item in hand
