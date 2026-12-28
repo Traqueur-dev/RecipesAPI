@@ -9,8 +9,8 @@ import java.util.List;
  *
  * @param loaded   the recipes that are now on the server
  * @param failures what is wrong in the other files
- * @param waiting  the files that need an item that ItemsAdder, Nexo or Oraxen has not loaded yet. They are loaded as soon
- *                 as it is there
+ * @param waiting  the files that need an item that ItemsAdder, Nexo, Oraxen or CraftEngine has not loaded yet. They are
+ *                 loaded as soon as it is there
  */
 public record LoadReport(@NotNull List<CustomRecipe> loaded, @NotNull List<Failure> failures,
                          @NotNull List<String> waiting) {
