@@ -3,10 +3,10 @@
 All notable changes to RecipesAPI. Versions follow [semantic versioning](https://semver.org): a minor version adds features
 without breaking existing code.
 
-## 4.0.0-rc1 — Every recipe checked, in every block
+## 4.0.0 — Every recipe checked, in every block
 
 A rewrite of the library: a new API, a new file format, and the ingredients checked in every block. Nothing of 3.x works
-without a change: [MIGRATING.md](MIGRATING.md) lists everything. This is a release candidate, to try before 4.0.0.
+without a change: [MIGRATING.md](https://github.com/Traqueur-dev/RecipesAPI/blob/v4.0.0/MIGRATING.md) lists everything.
 
 ### Added
 
@@ -46,3 +46,7 @@ without a change: [MIGRATING.md](MIGRATING.md) lists everything. This is a relea
 
 - Items in Base64.
 - The update check, which blocked the server when it started.
+
+## 4.0.0-rc1 — Release candidate
+
+The first release candidate of 4.0.0. The items of CraftEngine came after it.
