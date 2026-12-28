@@ -25,11 +25,11 @@ import java.util.stream.Collectors;
  * Finds recipes, ours and the ones of the server. The server picks a recipe from the materials only, so that one of
  * ours can hide another one: see {@link #hidden}.
  */
-public final class RecipeLookup {
+final class RecipeLookup {
 
     private final RecipesAPI api;
 
-    public RecipeLookup(RecipesAPI api) {
+    RecipeLookup(RecipesAPI api) {
         this.api = api;
     }
 
@@ -40,7 +40,7 @@ public final class RecipeLookup {
     /**
      * @return our recipes of these types, the highest priority first
      */
-    public List<ItemRecipe> ours(RecipeType... types) {
+    List<ItemRecipe> ours(RecipeType... types) {
         List<RecipeType> wanted = List.of(types);
         return api.getRecipes().stream()
                 .filter(recipe -> wanted.contains(recipe.recipeType()))
@@ -56,7 +56,7 @@ public final class RecipeLookup {
      * @param items   the items used, null when a slot is empty
      * @param matches whether a recipe of the server accepts them
      */
-    public Optional<Recipe> hidden(List<ItemRecipe> ours, List<ItemStack> items, Predicate<Recipe> matches) {
+    Optional<Recipe> hidden(List<ItemRecipe> ours, List<ItemStack> items, Predicate<Recipe> matches) {
         boolean custom = ours.stream()
                 .flatMap(recipe -> Arrays.stream(recipe.ingredients()))
                 .filter(ingredient -> !(ingredient instanceof MaterialIngredient) && !(ingredient instanceof TagIngredient))
