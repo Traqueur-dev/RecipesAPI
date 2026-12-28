@@ -4,8 +4,7 @@ import fr.traqueur.recipes.api.RecipeType;
 import fr.traqueur.recipes.api.RecipesAPI;
 import fr.traqueur.recipes.api.domains.Ingredient;
 import fr.traqueur.recipes.impl.domains.ItemRecipe;
-import fr.traqueur.recipes.impl.domains.ingredients.MaterialIngredient;
-import fr.traqueur.recipes.impl.domains.ingredients.TagIngredient;
+import fr.traqueur.recipes.internal.listener.RecipeLookup;
 import fr.traqueur.recipes.internal.match.ShapedPattern;
 import fr.traqueur.recipes.internal.match.ShapelessMatch;
 import org.bukkit.Keyed;
@@ -15,20 +14,13 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.block.BlockCookEvent;
-import org.bukkit.event.inventory.FurnaceSmeltEvent;
 import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.inventory.PrepareSmithingEvent;
 import org.bukkit.inventory.*;
 
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * This class is used to listen to events that are related to the api.
@@ -40,63 +32,15 @@ public class PrepareCraftListener implements Listener {
      */
     private final RecipesAPI api;
 
+    private final RecipeLookup lookup;
+
     /**
      * Creates a new PrepareCraftListener instance.
      * @param api the API instance
      */
     public PrepareCraftListener(RecipesAPI api) {
         this.api = api;
-    }
-
-    /**
-     * Get the recipes for an item.
-     * @param item the item
-     * @param recipeType the recipe type
-     */
-    private <T extends Recipe> List<T> getRecipeFor(ItemStack item, Class<T> recipeType) {
-        List<T> recipes = new ArrayList<>();
-        for (Recipe recipe : api.getPlugin().getServer().getRecipesFor(item)) {
-            if (recipeType.isInstance(recipe)) {
-                recipes.add(recipeType.cast(recipe));
-            }
-        }
-        return recipes;
-    }
-
-
-    /**
-     * This method is called when a block is smelted.
-     * @param event the event
-     */
-    @EventHandler
-    public void onSmelt(BlockCookEvent event) {
-        if(event.isCancelled()) {
-            return;
-        }
-
-        ItemStack item = event.getSource();
-        if (item == null || item.getType() == Material.AIR) return;
-        ItemStack result = event.getResult();
-        var recipes = getRecipeFor(result, FurnaceRecipe.class);
-
-        List<ItemRecipe> itemRecipes = api.getRecipes().stream()
-                .filter(itemRecipe ->  RecipeType.smeltingRecipes().contains(itemRecipe.recipeType()))
-                .toList();
-
-        for (ItemRecipe itemRecipe : itemRecipes) {
-            recipes.stream()
-                    .filter(recipe -> recipe.getKey().equals(itemRecipe.getKey()))
-                    .findFirst()
-                    .ifPresent(recipe -> {
-                if(!isSimilar(item, itemRecipe.ingredients()[0])) {
-                    this.api.debug("The smelting recipe %s is not good.", itemRecipe.getKey());
-                    event.setCancelled(true);
-                } else {
-                    this.api.debug("The smelting recipe %s is good.", itemRecipe.getKey());
-                    event.setResult(itemRecipe.toBukkitItemStack(null));
-                }
-            });
-        }
+        this.lookup = new RecipeLookup(api);
     }
 
     /**
@@ -171,11 +115,7 @@ public class PrepareCraftListener implements Listener {
         List<ItemStack> slots = Arrays.stream(event.getInventory().getMatrix())
                 .map(item -> item == null || item.getType() == Material.AIR ? null : item)
                 .toList();
-        List<ItemRecipe> recipes = api.getRecipes().stream()
-                .filter(recipe -> recipe.recipeType() == RecipeType.CRAFTING_SHAPED
-                        || recipe.recipeType() == RecipeType.CRAFTING_SHAPELESS)
-                .sorted(Comparator.comparingInt(ItemRecipe::priority).reversed())
-                .toList();
+        List<ItemRecipe> recipes = lookup.ours(RecipeType.CRAFTING_SHAPED, RecipeType.CRAFTING_SHAPELESS);
 
         for (ItemRecipe recipe : recipes) {
             if (matches(recipe, slots)) {
@@ -185,35 +125,13 @@ public class PrepareCraftListener implements Listener {
             }
         }
 
-        Set<NamespacedKey> ours = recipes.stream().map(ItemRecipe::getKey).collect(Collectors.toSet());
-        if (ours.contains(((Keyed) picked).getKey())) {
-            this.api.debug("The recipe %s is not good.", ((Keyed) picked).getKey());
-            event.getInventory().setResult(hiddenResult(recipes, ours, slots));
+        NamespacedKey key = ((Keyed) picked).getKey();
+        if (recipes.stream().anyMatch(recipe -> recipe.getKey().equals(key))) {
+            this.api.debug("The recipe %s is not good.", key);
+            event.getInventory().setResult(lookup.hidden(recipes, slots, recipe -> matches(recipe, slots))
+                    .map(Recipe::getResult)
+                    .orElseGet(() -> new ItemStack(Material.AIR)));
         }
-    }
-
-    /**
-     * Our recipe took the place of another one made of the same materials: give the result of that one. An item that is
-     * a custom ingredient of ours is never used up this way.
-     */
-    private ItemStack hiddenResult(List<ItemRecipe> recipes, Set<NamespacedKey> ours, List<ItemStack> slots) {
-        ItemStack result = new ItemStack(Material.AIR);
-        boolean custom = recipes.stream()
-                .flatMap(recipe -> Arrays.stream(recipe.ingredients()))
-                .filter(ingredient -> !(ingredient instanceof MaterialIngredient) && !(ingredient instanceof TagIngredient))
-                .anyMatch(ingredient -> slots.stream().anyMatch(item -> item != null && ingredient.isSimilar(item)));
-        if (custom) {
-            return result;
-        }
-        Iterator<Recipe> all = api.getPlugin().getServer().recipeIterator();
-        while (all.hasNext()) {
-            Recipe recipe = all.next();
-            // The last recipe wins, as on the server
-            if (recipe instanceof Keyed keyed && !ours.contains(keyed.getKey()) && matches(recipe, slots)) {
-                result = recipe.getResult();
-            }
-        }
-        return result;
     }
 
     private static boolean matches(ItemRecipe recipe, List<ItemStack> slots) {
