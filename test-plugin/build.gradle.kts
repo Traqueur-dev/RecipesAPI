@@ -1,6 +1,6 @@
 plugins {
     id("com.gradleup.shadow") version "9.6.1"
-    id("xyz.jpenilla.run-paper") version "3.0.2"
+    id("xyz.jpenilla.run-paper") version "3.2.0"
 }
 
 // A plugin to try the library on a real server: ./gradlew :test-plugin:runServer
