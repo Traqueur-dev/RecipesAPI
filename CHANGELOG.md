@@ -49,4 +49,4 @@ without a change: [MIGRATING.md](https://github.com/Traqueur-dev/RecipesAPI/blob
 
 ## 4.0.0-rc1 — Release candidate
 
-The first release candidate of 4.0.0, with the same library.
+The first release candidate of 4.0.0. The items of CraftEngine came after it.
