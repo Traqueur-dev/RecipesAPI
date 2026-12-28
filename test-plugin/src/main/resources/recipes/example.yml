@@ -1,26 +1,11 @@
-# Type of the recipe
-# SHAPED, SHAPELESS, SMELTING, SMITHING
-# SMOKING, BLASTING, CAMPFIRE, STONECUTTING
-type: SHAPED
-
-# Not for Smithing recipes
-group: example
-
-# Not for Smithing recipes
-# FOOD, BLOCKS, MISC for smelting recipes
-# BUILDING, REDSTONE, EQUIPMENT, MISC for crafting recipes
-category: MISC
+type: shaped
 pattern:
-  - "###"
-  - "## "
-result:
-  item: "diamond"
-  amount: 64
+  - "PPP"
+  - "PSP"
+  - "PPP"
 ingredients:
-  - item: "stone"
-    sign: '#'
-
-# Only for smelt recipes
-#cooking-time: 100
-# Only for smelt recipes
-#experience: 100
+  P: "#planks"
+  S: stone
+result:
+  item: diamond
+  amount: 2
