@@ -6,14 +6,10 @@ import fr.traqueur.recipes.api.domains.Ingredient;
 import fr.traqueur.recipes.impl.PrepareCraftListener;
 import fr.traqueur.recipes.impl.domains.ItemRecipe;
 import fr.traqueur.recipes.impl.domains.recipes.RecipeConfiguration;
+import fr.traqueur.recipes.support.CraftingTable;
 import fr.traqueur.recipes.support.FakeServer;
-import fr.traqueur.recipes.support.Fakes;
 import org.bukkit.Material;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.entity.Player;
-import org.bukkit.event.inventory.PrepareItemCraftEvent;
-import org.bukkit.inventory.CraftingInventory;
-import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Recipe;
 import org.bukkit.inventory.RecipeChoice;
@@ -24,10 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -126,19 +119,6 @@ class CraftingGridTest {
         Recipe picked = recipe.pattern() == null
                 ? new ShapelessRecipe(recipe.getKey(), new ItemStack(Material.DIAMOND))
                 : new ShapedRecipe(recipe.getKey(), new ItemStack(Material.DIAMOND));
-        ItemStack[] result = {picked.getResult()};
-        Map<String, Function<Object[], Object>> methods = new HashMap<>();
-        methods.put("getMatrix", args -> matrix);
-        methods.put("getRecipe", args -> picked);
-        methods.put("getResult", args -> result[0]);
-        methods.put("setResult", args -> {
-            result[0] = (ItemStack) args[0];
-            return null;
-        });
-        methods.put("getViewers", args -> List.of(Fakes.of(Player.class, Map.of())));
-        CraftingInventory inventory = Fakes.of(CraftingInventory.class, methods);
-        InventoryView view = Fakes.of(InventoryView.class, Map.of("getTopInventory", args -> inventory));
-        listener.onPrepareCraft(new PrepareItemCraftEvent(inventory, view, false));
-        return result[0] == null ? Material.AIR : result[0].getType();
+        return CraftingTable.craft(listener::onPrepareCraft, picked, true, matrix);
     }
 }
