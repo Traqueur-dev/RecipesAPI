@@ -57,6 +57,13 @@ java {
     withJavadocJar()
 }
 
+tasks.javadoc {
+    // Not for the plugins that use the library
+    exclude("fr/traqueur/recipes/internal/**")
+    (options as StandardJavadocDocletOptions).addBooleanOption("Xdoclint:all", true)
+    (options as StandardJavadocDocletOptions).addBooleanOption("Werror", true)
+}
+
 tasks.jar {
     manifest {
         attributes["Implementation-Version"] = project.version.toString()

@@ -1,18 +1,15 @@
 package fr.traqueur.recipes.internal.listener;
 
+import fr.traqueur.recipes.api.CustomRecipe;
+import fr.traqueur.recipes.api.Ingredient;
 import fr.traqueur.recipes.api.RecipeType;
-import fr.traqueur.recipes.api.RecipesAPI;
-import fr.traqueur.recipes.impl.domains.ItemRecipe;
-import fr.traqueur.recipes.impl.domains.ingredients.MaterialIngredient;
-import fr.traqueur.recipes.impl.domains.ingredients.TagIngredient;
+import fr.traqueur.recipes.internal.RecipeRegistry;
 import org.bukkit.Keyed;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Recipe;
 
-import java.util.Arrays;
-import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
@@ -27,10 +24,10 @@ import java.util.stream.Collectors;
  */
 final class RecipeLookup {
 
-    private final RecipesAPI api;
+    private final RecipeRegistry registry;
 
-    RecipeLookup(RecipesAPI api) {
-        this.api = api;
+    RecipeLookup(RecipeRegistry registry) {
+        this.registry = registry;
     }
 
     static boolean isEmpty(ItemStack item) {
@@ -40,12 +37,9 @@ final class RecipeLookup {
     /**
      * @return our recipes of these types, the highest priority first
      */
-    List<ItemRecipe> ours(RecipeType... types) {
+    List<CustomRecipe> ours(RecipeType... types) {
         List<RecipeType> wanted = List.of(types);
-        return api.getRecipes().stream()
-                .filter(recipe -> wanted.contains(recipe.recipeType()))
-                .sorted(Comparator.comparingInt(ItemRecipe::priority).reversed())
-                .toList();
+        return registry.all().stream().filter(recipe -> wanted.contains(recipe.type())).toList();
     }
 
     /**
@@ -56,17 +50,17 @@ final class RecipeLookup {
      * @param items   the items used, null when a slot is empty
      * @param matches whether a recipe of the server accepts them
      */
-    Optional<Recipe> hidden(List<ItemRecipe> ours, List<ItemStack> items, Predicate<Recipe> matches) {
+    Optional<Recipe> hidden(List<CustomRecipe> ours, List<ItemStack> items, Predicate<Recipe> matches) {
         boolean custom = ours.stream()
-                .flatMap(recipe -> Arrays.stream(recipe.ingredients()))
-                .filter(ingredient -> !(ingredient instanceof MaterialIngredient) && !(ingredient instanceof TagIngredient))
-                .anyMatch(ingredient -> items.stream().filter(Objects::nonNull).anyMatch(ingredient::isSimilar));
+                .flatMap(recipe -> recipe.ingredients().stream())
+                .filter(Ingredient::isCustom)
+                .anyMatch(ingredient -> items.stream().filter(Objects::nonNull).anyMatch(ingredient::matches));
         if (custom) {
             return Optional.empty();
         }
-        Set<NamespacedKey> keys = ours.stream().map(ItemRecipe::getKey).collect(Collectors.toSet());
+        Set<NamespacedKey> keys = ours.stream().map(CustomRecipe::key).collect(Collectors.toSet());
         Recipe found = null;
-        for (Iterator<Recipe> all = api.getPlugin().getServer().recipeIterator(); all.hasNext(); ) {
+        for (Iterator<Recipe> all = registry.plugin().getServer().recipeIterator(); all.hasNext(); ) {
             Recipe recipe = all.next();
             if (recipe instanceof Keyed keyed && !keys.contains(keyed.getKey()) && matches.test(recipe)) {
                 found = recipe;

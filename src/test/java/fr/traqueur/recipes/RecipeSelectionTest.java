@@ -1,10 +1,10 @@
 package fr.traqueur.recipes;
 
-import fr.traqueur.recipes.api.RecipeType;
 import fr.traqueur.recipes.api.RecipesAPI;
-import fr.traqueur.recipes.api.domains.Ingredient;
+import fr.traqueur.recipes.api.ShapelessBuilder;
+import fr.traqueur.recipes.api.Ingredient;
 import fr.traqueur.recipes.internal.listener.CraftingListener;
-import fr.traqueur.recipes.impl.domains.ItemRecipe;
+import fr.traqueur.recipes.api.CustomRecipe;
 import fr.traqueur.recipes.support.Choices;
 import fr.traqueur.recipes.support.CraftingTable;
 import fr.traqueur.recipes.support.FakeServer;
@@ -34,14 +34,14 @@ class RecipeSelectionTest {
     void setUp() {
         FakeServer.RECIPES.clear();
         api = new RecipesAPI(FakeServer.plugin("Test"), false);
-        listener = new CraftingListener(api);
+        listener = FakeServer.listener(CraftingListener.class);
     }
 
     @Test
     void theHighestPriorityWinsWhateverTheServerPicked() {
-        ItemRecipe any = recipe("any", Material.COAL, 0, plain(Material.PAPER));
-        ItemRecipe magic = recipe("magic", Material.DIAMOND, 10, custom(MAGIC));
-        for (ItemRecipe picked : new ItemRecipe[]{any, magic}) {
+        CustomRecipe any = recipe("any", Material.COAL, 0, plain(Material.PAPER));
+        CustomRecipe magic = recipe("magic", Material.DIAMOND, 10, custom(MAGIC));
+        for (CustomRecipe picked : new CustomRecipe[]{any, magic}) {
             assertEquals(Material.DIAMOND, craft(bukkit(picked), paper(MAGIC)));
             assertEquals(Material.COAL, craft(bukkit(picked), paper(1)));
         }
@@ -49,9 +49,9 @@ class RecipeSelectionTest {
 
     @Test
     void twoCustomItemsOfTheSameMaterialBothWork() {
-        ItemRecipe magic = recipe("magic", Material.DIAMOND, 0, custom(MAGIC));
-        ItemRecipe cursed = recipe("cursed", Material.EMERALD, 0, custom(CURSED));
-        for (ItemRecipe picked : new ItemRecipe[]{magic, cursed}) {
+        CustomRecipe magic = recipe("magic", Material.DIAMOND, 0, custom(MAGIC));
+        CustomRecipe cursed = recipe("cursed", Material.EMERALD, 0, custom(CURSED));
+        for (CustomRecipe picked : new CustomRecipe[]{magic, cursed}) {
             assertEquals(Material.DIAMOND, craft(bukkit(picked), paper(MAGIC)));
             assertEquals(Material.EMERALD, craft(bukkit(picked), paper(CURSED)));
             assertEquals(Material.AIR, craft(bukkit(picked), paper(1)));
@@ -63,7 +63,7 @@ class RecipeSelectionTest {
         ShapelessRecipe vanilla = new ShapelessRecipe(NamespacedKey.minecraft("book"), new ItemStack(Material.BOOK));
         vanilla.addIngredient(Choices.material(Material.PAPER));
         FakeServer.RECIPES.add(vanilla);
-        ItemRecipe magic = recipe("magic", Material.DIAMOND, 0, custom(MAGIC));
+        CustomRecipe magic = recipe("magic", Material.DIAMOND, 0, custom(MAGIC));
         recipe("both", Material.EMERALD, 0, custom(MAGIC), custom(CURSED));
 
         assertEquals(Material.BOOK, craft(bukkit(magic), paper(1)));
@@ -81,7 +81,7 @@ class RecipeSelectionTest {
 
     @Test
     void aGridNobodyLooksAtWorks() {
-        ItemRecipe magic = recipe("magic", Material.DIAMOND, 0, custom(MAGIC));
+        CustomRecipe magic = recipe("magic", Material.DIAMOND, 0, custom(MAGIC));
         assertEquals(Material.DIAMOND,
                 CraftingTable.craft(listener::onPrepare, bukkit(magic), false, paper(MAGIC), null, null, null));
     }
@@ -90,15 +90,16 @@ class RecipeSelectionTest {
         return CraftingTable.craft(listener::onPrepare, picked, true, null, item, null, null);
     }
 
-    private ItemRecipe recipe(String name, Material result, int priority, Ingredient... ingredients) {
-        ItemRecipe recipe = new ItemRecipe(name, "", "", RecipeType.CRAFTING_SHAPELESS, result.name(), 1, ingredients,
-                null, 0, 0, priority);
-        api.addRecipe(recipe);
-        return recipe;
+    private CustomRecipe recipe(String name, Material result, int priority, Ingredient... ingredients) {
+        ShapelessBuilder builder = api.shapeless(name).result(result).priority(priority);
+        for (Ingredient ingredient : ingredients) {
+            builder.ingredient(ingredient);
+        }
+        return builder.register();
     }
 
-    private static Recipe bukkit(ItemRecipe recipe) {
-        return new ShapelessRecipe(recipe.getKey(), recipe.toBukkitItemStack(null));
+    private static Recipe bukkit(CustomRecipe recipe) {
+        return recipe.bukkit();
     }
 
     private static ItemStack paper(int amount) {

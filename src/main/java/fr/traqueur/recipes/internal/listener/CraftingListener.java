@@ -1,9 +1,9 @@
 package fr.traqueur.recipes.internal.listener;
 
+import fr.traqueur.recipes.api.CustomRecipe;
+import fr.traqueur.recipes.api.Ingredient;
 import fr.traqueur.recipes.api.RecipeType;
-import fr.traqueur.recipes.api.RecipesAPI;
-import fr.traqueur.recipes.api.domains.Ingredient;
-import fr.traqueur.recipes.impl.domains.ItemRecipe;
+import fr.traqueur.recipes.internal.RecipeRegistry;
 import fr.traqueur.recipes.internal.match.ShapedPattern;
 import fr.traqueur.recipes.internal.match.ShapelessMatch;
 import org.bukkit.Keyed;
@@ -31,12 +31,12 @@ import java.util.function.Consumer;
  */
 public final class CraftingListener implements Listener {
 
-    private final RecipesAPI api;
+    private final RecipeRegistry registry;
     private final RecipeLookup lookup;
 
-    public CraftingListener(RecipesAPI api) {
-        this.api = api;
-        this.lookup = new RecipeLookup(api);
+    public CraftingListener(RecipeRegistry registry) {
+        this.registry = registry;
+        this.lookup = new RecipeLookup(registry);
     }
 
     /**
@@ -73,31 +73,27 @@ public final class CraftingListener implements Listener {
             return;
         }
         List<ItemStack> slots = Arrays.stream(grid).map(item -> RecipeLookup.isEmpty(item) ? null : item).toList();
-        List<ItemRecipe> ours = lookup.ours(RecipeType.CRAFTING_SHAPED, RecipeType.CRAFTING_SHAPELESS);
-        for (ItemRecipe recipe : ours) {
+        List<CustomRecipe> ours = lookup.ours(RecipeType.SHAPED, RecipeType.SHAPELESS);
+        for (CustomRecipe recipe : ours) {
             if (matches(recipe, slots)) {
-                api.debug("The recipe %s is good.", recipe.getKey());
-                accept.accept(recipe.toBukkitItemStack(player));
+                registry.debug("The recipe %s is good.", recipe.key());
+                accept.accept(recipe.result(player));
                 return;
             }
         }
-        if (ours.stream().anyMatch(recipe -> recipe.getKey().equals(((Keyed) picked).getKey()))) {
-            api.debug("The recipe %s is not good.", ((Keyed) picked).getKey());
+        if (ours.stream().anyMatch(recipe -> recipe.key().equals(((Keyed) picked).getKey()))) {
+            registry.debug("The recipe %s is not good.", ((Keyed) picked).getKey());
             lookup.hidden(ours, slots, recipe -> matches(recipe, slots))
                     .map(Recipe::getResult)
                     .ifPresentOrElse(accept, refuse);
         }
     }
 
-    private static boolean matches(ItemRecipe recipe, List<ItemStack> slots) {
-        if (recipe.recipeType() == RecipeType.CRAFTING_SHAPELESS) {
-            return ShapelessMatch.matches(List.of(recipe.ingredients()), items(slots), Ingredient::isSimilar);
+    private static boolean matches(CustomRecipe recipe, List<ItemStack> slots) {
+        if (recipe.type() == RecipeType.SHAPELESS) {
+            return ShapelessMatch.matches(recipe.ingredients(), items(slots), Ingredient::matches);
         }
-        return ShapedPattern.of(List.of(recipe.pattern()), symbol -> Arrays.stream(recipe.ingredients())
-                        .filter(ingredient -> symbol.equals(ingredient.sign()))
-                        .findFirst()
-                        .orElseThrow())
-                .matches(slots, Ingredient::isSimilar);
+        return ShapedPattern.of(recipe.pattern(), recipe.symbols()::get).matches(slots, Ingredient::matches);
     }
 
     private static boolean matches(Recipe recipe, List<ItemStack> slots) {

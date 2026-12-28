@@ -1,58 +1,38 @@
-package fr.traqueur.recipes.impl.domains.ingredients;
+package fr.traqueur.recipes.internal.ingredient;
 
-import fr.traqueur.recipes.api.domains.Ingredient;
+import fr.traqueur.recipes.api.Ingredient;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.RecipeChoice;
 import org.bukkit.inventory.meta.ItemMeta;
-
 import org.bukkit.persistence.PersistentDataType;
 
 import java.util.Objects;
 
 /**
- * This class represents an ingredient that is an item stack
+ * The items like a given one.
+ *
+ * @param exact whether the item must be identical, except its amount
  */
-public class ItemStackIngredient extends Ingredient {
+public record ItemIngredient(ItemStack item, boolean exact) implements Ingredient {
 
-    /**
-     * The item of the ingredient
-     */
-    protected final ItemStack item;
-
-    /**
-     * Create a new ItemStackIngredient
-     * @param item The item of the ingredient
-     * @param sign The sign of the ingredient
-     */
-    public ItemStackIngredient(ItemStack item, Character sign) {
-        super(sign);
-        this.item = item;
+    public ItemIngredient {
+        item = item.clone();
     }
 
-    /**
-     * Create a new ItemStackIngredient
-     * @param item The item of the ingredient
-     */
-    public ItemStackIngredient(ItemStack item) {
-        this(item, null);
-    }
-
-    /**
-     * {@inheritDoc}
-     */
     @Override
-    public boolean isSimilar(ItemStack item) {
-        if (item == null || this.item == null) {
-            return false;
+    public boolean matches(ItemStack other) {
+        if (exact) {
+            return item.isSimilar(other);
         }
+        return other.getType() == item.getType()
+                && other.hasItemMeta() == item.hasItemMeta()
+                && (!other.hasItemMeta() || similarMeta(other.getItemMeta(), item.getItemMeta()));
+    }
 
-        // Amount is not compared: the quantity requirement is expressed by having multiple
-        // ingredient entries, not by the amount stored in each ingredient ItemStack.
-        return item.getType() == this.item.getType()
-                && item.getAmount() >= 1
-                && item.hasItemMeta() == this.item.hasItemMeta()
-                && (!item.hasItemMeta() || similarMeta(item.getItemMeta(), this.item.getItemMeta()));
+    @Override
+    public RecipeChoice choice() {
+        return exact ? new RecipeChoice.ExactChoice(item) : new RecipeChoice.MaterialChoice(item.getType());
     }
 
     /**
@@ -133,20 +113,5 @@ public class ItemStackIngredient extends Ingredient {
         }
         // Complex types (BYTE_ARRAY, TAG_CONTAINER, etc.): fall back to existence-only check
         return ingPDC.has(key) == srcPDC.has(key);
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public RecipeChoice choice() {
-        return new RecipeChoice.MaterialChoice(this.item.getType());
-    }
-
-    @Override
-    public String toString() {
-        return "ItemStackIngredient{" +
-                "item=" + item +
-                '}';
     }
 }

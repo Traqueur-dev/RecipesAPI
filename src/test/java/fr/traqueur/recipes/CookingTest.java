@@ -2,9 +2,9 @@ package fr.traqueur.recipes;
 
 import fr.traqueur.recipes.api.RecipeType;
 import fr.traqueur.recipes.api.RecipesAPI;
-import fr.traqueur.recipes.api.domains.Ingredient;
+import fr.traqueur.recipes.api.Ingredient;
 import fr.traqueur.recipes.internal.listener.CookingListener;
-import fr.traqueur.recipes.impl.domains.ItemRecipe;
+import fr.traqueur.recipes.api.CookingBuilder;
 import fr.traqueur.recipes.support.Choices;
 import fr.traqueur.recipes.support.FakeServer;
 import fr.traqueur.recipes.support.Fakes;
@@ -39,7 +39,7 @@ class CookingTest {
     void setUp() {
         FakeServer.RECIPES.clear();
         api = new RecipesAPI(FakeServer.plugin("Test"), false);
-        listener = new CookingListener(api);
+        listener = FakeServer.listener(CookingListener.class);
     }
 
     @ParameterizedTest
@@ -53,7 +53,7 @@ class CookingTest {
     @ParameterizedTest
     @CsvSource({"CAMPFIRE", "SOUL_CAMPFIRE"})
     void aCampfireGivesAnOrdinaryItemBack(Material block) {
-        recipe(RecipeType.CAMPFIRE_COOKING, "magic", Material.DIAMOND, custom(Material.PAPER, MAGIC));
+        recipe(RecipeType.CAMPFIRE, "magic", Material.DIAMOND, custom(Material.PAPER, MAGIC));
         assertEquals("PAPER", cook(block, new ItemStack(Material.PAPER), Material.DIAMOND));
         assertEquals("DIAMOND", cook(block, new ItemStack(Material.PAPER, MAGIC), Material.DIAMOND));
     }
@@ -94,8 +94,13 @@ class CookingTest {
     }
 
     private void recipe(RecipeType type, String name, Material result, Ingredient ingredient) {
-        ItemRecipe recipe = new ItemRecipe(name, "", "", type, result.name(), 1, new Ingredient[]{ingredient}, null, 200, 0, 0);
-        api.addRecipe(recipe);
+        CookingBuilder builder = switch (type) {
+            case SMELTING -> api.smelting(name);
+            case BLASTING -> api.blasting(name);
+            case SMOKING -> api.smoking(name);
+            default -> api.campfire(name);
+        };
+        builder.ingredient(ingredient).result(result).register();
     }
 
     /** @param picked the result of the recipe the server picked */

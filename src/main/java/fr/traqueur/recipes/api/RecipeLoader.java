@@ -1,7 +1,6 @@
 package fr.traqueur.recipes.api;
 
-import fr.traqueur.recipes.impl.domains.ItemRecipe;
-import fr.traqueur.recipes.impl.domains.recipes.RecipeConfiguration;
+import fr.traqueur.recipes.internal.loader.RecipeReader;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.Plugin;
 
@@ -48,11 +47,10 @@ public class RecipeLoader {
     /**
      * Create a new RecipeLoader
      * Can be instantiated via RecipesAPI.createLoader()
-     * @param plugin The plugin instance
      * @param api The RecipesAPI instance
      */
-    protected RecipeLoader(Plugin plugin, RecipesAPI api) {
-        this.plugin = plugin;
+    RecipeLoader(RecipesAPI api) {
+        this.plugin = api.plugin();
         this.api = api;
     }
 
@@ -150,7 +148,7 @@ public class RecipeLoader {
      * @return The number of recipes loaded
      */
     public int load() {
-        List<ItemRecipe> recipes = new ArrayList<>();
+        List<CustomRecipe> recipes = new ArrayList<>();
 
         // Load from folders
         for (File folder : folders) {
@@ -163,11 +161,11 @@ public class RecipeLoader {
         }
 
         // The server prefers the recipe added last: the highest priority goes last
-        recipes.sort(Comparator.comparingInt(ItemRecipe::priority));
+        recipes.sort(Comparator.comparingInt(CustomRecipe::priority));
 
         // Register sorted recipes
-        for (ItemRecipe recipe : recipes) {
-            api.addRecipe(recipe);
+        for (CustomRecipe recipe : recipes) {
+            api.register(recipe);
         }
 
         plugin.getLogger().info("Loaded " + recipes.size() + " recipes via RecipeLoader.");
@@ -180,7 +178,7 @@ public class RecipeLoader {
      * @return The number of recipes loaded
      */
     public int reload() {
-        api.unregisterRecipes();
+        api.unregisterAll();
         return load();
     }
 
@@ -189,7 +187,7 @@ public class RecipeLoader {
      * @param folder The folder to load recipes from
      * @param recipes The list to add loaded recipes to
      */
-    private void loadFromFolder(File folder, List<ItemRecipe> recipes) {
+    private void loadFromFolder(File folder, List<CustomRecipe> recipes) {
         try (Stream<Path> stream = Files.walk(folder.toPath())) {
             List<File> ymlFiles = stream.map(Path::toFile)
                     .filter(File::isFile)
@@ -209,17 +207,13 @@ public class RecipeLoader {
      * @param file The file to load the recipe from
      * @param recipes The list to add the loaded recipe to
      */
-    private void loadRecipe(File file, List<ItemRecipe> recipes) {
+    private void loadRecipe(File file, List<CustomRecipe> recipes) {
         try {
             YamlConfiguration configuration = YamlConfiguration.loadConfiguration(file);
-            ItemRecipe recipe = new RecipeConfiguration(file.getName().replace(".yml", ""), configuration)
-                    .build();
+            CustomRecipe recipe = RecipeReader.read(api, file.getName().replace(".yml", ""), configuration);
             recipes.add(recipe);
         } catch (Exception e) {
             plugin.getLogger().severe("Could not load recipe from file " + file.getAbsolutePath() + ": " + e.getMessage());
-            if (api.isDebug()) {
-                e.printStackTrace();
-            }
         }
     }
 }

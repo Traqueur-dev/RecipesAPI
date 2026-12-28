@@ -1,7 +1,7 @@
 # Type of the recipe
-# CRAFTING_SHAPED, CRAFTING_SHAPELESS, SMELTING, SMITHING_TRANSFORM
-# SMOKING, BLASTING, CAMPFIRE_COOKING, STONE_CUTTING
-type: CRAFTING_SHAPED
+# SHAPED, SHAPELESS, SMELTING, SMITHING
+# SMOKING, BLASTING, CAMPFIRE, STONECUTTING
+type: SHAPED
 
 # Not for Smithing recipes
 group: example
@@ -12,12 +12,12 @@ group: example
 category: MISC
 pattern:
   - "###"
-  - "##"
+  - "## "
 result:
-  item: "material:diamond"
+  item: "diamond"
   amount: 64
 ingredients:
-  - item: "material:stone"
+  - item: "stone"
     sign: '#'
 
 # Only for smelt recipes
