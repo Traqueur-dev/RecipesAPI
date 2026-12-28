@@ -4,6 +4,8 @@ import fr.traqueur.recipes.api.RecipeType;
 import fr.traqueur.recipes.api.RecipesAPI;
 import fr.traqueur.recipes.api.domains.Ingredient;
 import fr.traqueur.recipes.impl.domains.ItemRecipe;
+import fr.traqueur.recipes.internal.match.ShapedPattern;
+import fr.traqueur.recipes.internal.match.ShapelessMatch;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -18,8 +20,6 @@ import org.bukkit.inventory.*;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * This class is used to listen to events that are related to the api.
@@ -200,39 +200,19 @@ public class PrepareCraftListener implements Listener {
      * @param event the event
      */
     private void checkGoodShapedRecipe(Player player, ItemRecipe itemRecipe, PrepareItemCraftEvent event) {
-        ItemStack[] matrix = event.getInventory().getMatrix();
-        String[] pattern = Arrays.stream(itemRecipe.pattern()).map(s -> s.split("")).flatMap(Arrays::stream).toArray(String[]::new);
+        ShapedPattern<Ingredient> pattern = ShapedPattern.of(List.of(itemRecipe.pattern()), symbol ->
+                Arrays.stream(itemRecipe.ingredients())
+                        .filter(ingredient -> symbol.equals(ingredient.sign()))
+                        .findFirst()
+                        .orElseThrow());
+        List<ItemStack> slots = Arrays.stream(event.getInventory().getMatrix())
+                .map(item -> item == null || item.getType() == Material.AIR ? null : item)
+                .toList();
 
-        for (int i = 0; i < matrix.length && i < pattern.length; i++) {
-            ItemStack stack = matrix[i];
-            char sign = pattern[i].charAt(0);
-
-            // Si le pattern indique un espace (air), vérifier que l'item est null ou AIR
-            if (sign == ' ') {
-                if (stack != null && stack.getType() != Material.AIR) {
-                    this.api.debug("The shaped recipe %s is not good - expected air at position %d.", itemRecipe.getKey(), i);
-                    event.getInventory().setResult(new ItemStack(Material.AIR));
-                    return;
-                }
-                continue;
-            }
-
-            // Si l'item est null ou AIR mais que le pattern attend un ingrédient
-            if (stack == null || stack.getType() == Material.AIR) {
-                this.api.debug("The shaped recipe %s is not good - missing ingredient at position %d.", itemRecipe.getKey(), i);
-                event.getInventory().setResult(new ItemStack(Material.AIR));
-                return;
-            }
-
-            AtomicBoolean isSimilar = new AtomicBoolean(false);
-            Arrays.stream(itemRecipe.ingredients()).filter(ingredient -> ingredient.sign() == sign).findFirst().ifPresent(ingredient -> {
-                isSimilar.set(ingredient.isSimilar(stack));
-            });
-            if(!isSimilar.get()) {
-                this.api.debug("The shaped recipe %s is not good - ingredient mismatch at position %d.", itemRecipe.getKey(), i);
-                event.getInventory().setResult(new ItemStack(Material.AIR));
-                return;
-            }
+        if (!pattern.matches(slots, Ingredient::isSimilar)) {
+            this.api.debug("The shaped recipe %s is not good.", itemRecipe.getKey());
+            event.getInventory().setResult(new ItemStack(Material.AIR));
+            return;
         }
 
         this.api.debug("The shaped recipe %s is good.", itemRecipe.getKey());
@@ -264,33 +244,9 @@ public class PrepareCraftListener implements Listener {
      * @return true if all ingredients are satisfied
      */
     private boolean matchesShapelessContent(ItemRecipe itemRecipe, PrepareItemCraftEvent event) {
-        List<ItemStack> matrix = new ArrayList<>(Arrays.stream(event.getInventory().getMatrix())
-                .filter(Objects::nonNull)
-                .filter(it -> it.getType() != Material.AIR)
-                .toList());
-        Ingredient[] itemIngredients = itemRecipe.ingredients();
-
-        if (matrix.size() != itemIngredients.length) {
-            this.api.debug("The shapeless recipe %s is not good - wrong number of items (%d vs %d).",
-                    itemRecipe.getKey(), matrix.size(), itemIngredients.length);
-            return false;
-        }
-
-        for (Ingredient ingredient : itemIngredients) {
-            boolean found = false;
-            for (int i = 0; i < matrix.size(); i++) {
-                if (ingredient.isSimilar(matrix.get(i))) {
-                    this.api.debug("Ingredient %s found in the matrix.", ingredient);
-                    matrix.remove(i);
-                    found = true;
-                    break;
-                }
-            }
-            if (!found) {
-                this.api.debug("Ingredient %s not found in the matrix.", ingredient);
-                return false;
-            }
-        }
-        return true;
+        List<ItemStack> items = Arrays.stream(event.getInventory().getMatrix())
+                .filter(item -> item != null && item.getType() != Material.AIR)
+                .toList();
+        return ShapelessMatch.matches(List.of(itemRecipe.ingredients()), items, Ingredient::isSimilar);
     }
 }
