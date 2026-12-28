@@ -37,7 +37,7 @@ dependencies {
 
     // Hooks
     compileOnly 'io.th0rgal:oraxen:1.181.0'
-    compileOnly 'dev.lone:api-itemsadder:4.0.10'
+    compileOnly 'beer.devs:itemsadder-api:4.0.17'
 }
 
 tasks.register('generateVersionProperties') {
