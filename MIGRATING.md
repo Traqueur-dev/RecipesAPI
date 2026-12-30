@@ -8,7 +8,7 @@ works without a change.
 | Before | After |
 |---|---|
 | repository `https://jitpack.io` or `https://repo.groupez.dev/releases` | Maven Central |
-| `com.github.Traqueur-dev:RecipesAPI:3.2.1` or `fr.traqueur:recipesapi:3.2.1` | `dev.traqueur.recipes:core:4.0.0` |
+| `com.github.Traqueur-dev:RecipesAPI:3.2.1` or `fr.traqueur:recipesapi:3.2.1` | `dev.traqueur.recipes:core:4.0.1` |
 
 The Java package is still `fr.traqueur.recipes`: your relocation does not change.
 

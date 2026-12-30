@@ -3,6 +3,13 @@
 All notable changes to RecipesAPI. Versions follow [semantic versioning](https://semver.org): a minor version adds features
 without breaking existing code.
 
+## 4.0.1 — A larger item cache
+
+### Changed
+
+- The data of the last 256 items used are kept, instead of the last 16 read: large grids and busy servers read the same
+  item less often.
+
 ## 4.0.0 — Every recipe checked, in every block
 
 A rewrite of the library: a new API, a new file format, and the ingredients checked in every block. Nothing of 3.x works
