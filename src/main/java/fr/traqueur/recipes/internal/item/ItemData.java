@@ -3,8 +3,6 @@ package fr.traqueur.recipes.internal.item;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
 
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -26,9 +24,8 @@ public final class ItemData {
 
     private static final ItemData NONE = new ItemData("[]");
 
-    /** The last items read: a grid is compared with many recipes, and reading an item is slow. */
-    private static final Deque<Read> LAST = new ArrayDeque<>();
-    private static final int LAST_SIZE = 16;
+    /** The last items used, with an amount of 1: a grid is compared with many recipes, and reading an item is slow. */
+    private static final Map<ItemStack, ItemData> CACHE = new LruCache<>(256);
 
     private final Map<String, String> components;
 
@@ -40,17 +37,15 @@ public final class ItemData {
         if (!item.hasItemMeta()) {
             return NONE;
         }
-        synchronized (LAST) {
-            for (Read read : LAST) {
-                if (read.item.isSimilar(item)) {
-                    return read.data;
-                }
+        // The amount is part of the equality of an item, but not of its data
+        ItemStack key = item.clone();
+        key.setAmount(1);
+        synchronized (CACHE) {
+            ItemData data = CACHE.get(key);
+            if (data == null) {
+                data = new ItemData(key.getItemMeta().getAsComponentString());
+                CACHE.put(key, data);
             }
-            if (LAST.size() == LAST_SIZE) {
-                LAST.removeLast();
-            }
-            ItemData data = new ItemData(item.getItemMeta().getAsComponentString());
-            LAST.addFirst(new Read(item.clone(), data));
             return data;
         }
     }
@@ -135,8 +130,5 @@ public final class ItemData {
     private static String unquote(String key) {
         boolean quoted = key.length() > 1 && (key.charAt(0) == '"' || key.charAt(0) == '\'');
         return quoted ? key.substring(1, key.length() - 1) : key;
-    }
-
-    private record Read(ItemStack item, ItemData data) {
     }
 }
