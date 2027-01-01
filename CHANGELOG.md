@@ -3,7 +3,7 @@
 All notable changes to RecipesAPI. Versions follow [semantic versioning](https://semver.org): a minor version adds features
 without breaking existing code.
 
-## Unreleased
+## 4.1.0 — Custom items in the recipe book
 
 ### Added
 

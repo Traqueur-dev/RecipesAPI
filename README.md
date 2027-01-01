@@ -22,7 +22,7 @@ Gradle (Kotlin DSL), with the [Shadow](https://gradleup.com/shadow/) plugin:
 
 ```kotlin
 dependencies {
-    implementation("dev.traqueur.recipes:core:4.0.1")
+    implementation("dev.traqueur.recipes:core:4.1.0")
 }
 
 tasks.shadowJar {
@@ -36,7 +36,7 @@ Maven:
 <dependency>
     <groupId>dev.traqueur.recipes</groupId>
     <artifactId>core</artifactId>
-    <version>4.0.1</version>
+    <version>4.1.0</version>
 </dependency>
 ```
 
