@@ -29,6 +29,11 @@ public final class ItemIngredient implements Ingredient {
     }
 
     @Override
+    public ItemStack displayItem() {
+        return isCustom() ? item.clone() : null;
+    }
+
+    @Override
     public boolean isCustom() {
         return data.isCustom();
     }

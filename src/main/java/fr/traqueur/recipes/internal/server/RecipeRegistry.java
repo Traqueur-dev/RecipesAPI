@@ -3,6 +3,7 @@ package fr.traqueur.recipes.internal.server;
 import fr.traqueur.recipes.api.CustomRecipe;
 import fr.traqueur.recipes.internal.listener.CookingListener;
 import fr.traqueur.recipes.internal.listener.CraftingListener;
+import fr.traqueur.recipes.internal.listener.RecipeBookListener;
 import fr.traqueur.recipes.internal.listener.SmithingListener;
 import fr.traqueur.recipes.internal.listener.StonecutterListener;
 import org.bukkit.NamespacedKey;
@@ -27,6 +28,7 @@ public final class RecipeRegistry {
     private final Plugin plugin;
     private final boolean debug;
     private final ServerRecipes server;
+    private final RecipeBook book;
     /** The highest priority first, then in the order they were added. */
     private List<CustomRecipe> recipes = List.of();
 
@@ -34,6 +36,7 @@ public final class RecipeRegistry {
         this.plugin = plugin;
         this.debug = debug;
         this.server = new ServerRecipes(plugin.getServer());
+        this.book = new RecipeBook(this);
     }
 
     public void listen() {
@@ -41,6 +44,8 @@ public final class RecipeRegistry {
                 new StonecutterListener(this), new SmithingListener(this))) {
             plugin.getServer().getPluginManager().registerEvents(listener, plugin);
         }
+        new RecipeBookListener(this).listen();
+        book.keepUpToDate();
         // /minecraft:reload forgets the recipes of the plugins
         OptionalEvent.listen(plugin, plugin.getServer().getClass().getClassLoader(),
                 "io.papermc.paper.event.server.ServerResourcesReloadedEvent", this::restore);
@@ -111,6 +116,10 @@ public final class RecipeRegistry {
 
     public List<CustomRecipe> all() {
         return recipes;
+    }
+
+    public RecipeBook book() {
+        return book;
     }
 
     public Plugin plugin() {
