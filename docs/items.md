@@ -62,3 +62,6 @@ public record AnyPotion() implements Ingredient {
 ```
 
 `choice()` is what the server knows of it. It must accept every item that `matches` accepts.
+
+To show a custom item in the recipe book, give it in `displayItem()`. It is only shown, never compared. Without it, the book
+shows the materials of `choice()`.

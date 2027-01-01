@@ -1,7 +1,9 @@
 package fr.traqueur.recipes.internal.match;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.BiPredicate;
 import java.util.function.Function;
 
@@ -33,6 +35,38 @@ public final class ShapedPattern<I> {
             }
         }
         return new ShapedPattern<>(new Grid<>(width, cells).trim());
+    }
+
+    /**
+     * @return the cells of the smallest rectangle, row by row, null when empty
+     */
+    public List<I> cells() {
+        return cells.cells();
+    }
+
+    /**
+     * Places the shape as the recipe book of the game does: at the top left, or in the middle of a grid that is more
+     * than twice as large.
+     *
+     * @param width the width of a square crafting grid
+     * @return the slots of the grid, row by row, null when empty; nothing when the shape is too large
+     */
+    public Optional<List<I>> in(int width) {
+        if (cells.width() > width || cells.height() > width) {
+            return Optional.empty();
+        }
+        int left = margin(width, cells.width()), top = margin(width, cells.height());
+        List<I> slots = new ArrayList<>(Collections.nCopies(width * width, null));
+        for (int row = 0; row < cells.height(); row++) {
+            for (int column = 0; column < cells.width(); column++) {
+                slots.set(left + column + (top + row) * width, cells.at(column, row));
+            }
+        }
+        return Optional.of(slots);
+    }
+
+    private static int margin(int grid, int shape) {
+        return shape * 2 < grid ? (grid - shape) / 2 : 0;
     }
 
     /**

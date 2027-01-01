@@ -20,4 +20,9 @@ public record HookIngredient(Hook hook, String id, Material material) implements
     public RecipeChoice choice() {
         return new RecipeChoice.MaterialChoice(material);
     }
+
+    @Override
+    public ItemStack displayItem() {
+        return hook.item(id, null);
+    }
 }
