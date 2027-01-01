@@ -3,6 +3,19 @@
 All notable changes to RecipesAPI. Versions follow [semantic versioning](https://semver.org): a minor version adds features
 without breaking existing code.
 
+## Unreleased
+
+### Added
+
+- `Ingredient.displayItem`: the item to show for an ingredient of your own. Existing ingredients work without it.
+
+### Fixed
+
+- On Paper 1.21.2 or later, the recipe book and the ghost items of the grid show the custom items, and no longer their
+  material.
+- On Paper, a click in the recipe book moves the items that the recipe really accepts. It could move an ordinary item, or
+  another custom item of the same material, and never found a custom item that has a name.
+
 ## 4.0.1 — A larger item cache
 
 ### Changed

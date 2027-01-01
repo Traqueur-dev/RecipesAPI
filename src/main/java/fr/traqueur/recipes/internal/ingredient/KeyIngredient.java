@@ -2,7 +2,6 @@ package fr.traqueur.recipes.internal.ingredient;
 
 import fr.traqueur.recipes.api.Ingredient;
 import fr.traqueur.recipes.internal.item.ItemData;
-import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.RecipeChoice;
@@ -12,12 +11,12 @@ import org.bukkit.inventory.RecipeChoice;
  */
 public final class KeyIngredient implements Ingredient {
 
-    private final Material material;
+    private final ItemStack item;
     private final NamespacedKey key;
     private final String value;
 
     public KeyIngredient(ItemStack item, NamespacedKey key) {
-        this.material = item.getType();
+        this.item = item.clone();
         this.key = key;
         this.value = ItemData.of(item).persistent(key);
         if (value == null) {
@@ -27,11 +26,16 @@ public final class KeyIngredient implements Ingredient {
 
     @Override
     public boolean matches(ItemStack other) {
-        return other.getType() == material && value.equals(ItemData.of(other).persistent(key));
+        return other.getType() == item.getType() && value.equals(ItemData.of(other).persistent(key));
     }
 
     @Override
     public RecipeChoice choice() {
-        return new RecipeChoice.MaterialChoice(material);
+        return new RecipeChoice.MaterialChoice(item.getType());
+    }
+
+    @Override
+    public ItemStack displayItem() {
+        return item.clone();
     }
 }

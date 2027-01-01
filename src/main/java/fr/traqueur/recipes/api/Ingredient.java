@@ -11,6 +11,7 @@ import org.bukkit.Tag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.RecipeChoice;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * An item that a recipe needs. Use a method of this interface, {@link RecipesAPI#ingredient(String)} for a text, or
@@ -82,12 +83,21 @@ public interface Ingredient {
     boolean matches(@NotNull ItemStack item);
 
     /**
-     * What the server knows of this ingredient. It must accept every item that {@link #matches} accepts, and it is
-     * shown in the recipe book. A choice by material is the safest.
+     * What the server knows of this ingredient. It must accept every item that {@link #matches} accepts. A choice by
+     * material is the safest.
      *
      * @return the choice
      */
     @NotNull RecipeChoice choice();
+
+    /**
+     * The item to show in the recipe book and in the grid, for a custom item. It is only shown, never compared.
+     *
+     * @return the item, whose amount is ignored, or null to show the materials of {@link #choice}
+     */
+    default @Nullable ItemStack displayItem() {
+        return null;
+    }
 
     /**
      * Tells whether this ingredient is a custom item, which must not be used up by a vanilla recipe made of the same

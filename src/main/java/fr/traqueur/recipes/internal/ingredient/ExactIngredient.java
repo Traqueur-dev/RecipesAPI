@@ -28,6 +28,11 @@ public final class ExactIngredient implements Ingredient {
     }
 
     @Override
+    public ItemStack displayItem() {
+        return isCustom() ? item.clone() : null;
+    }
+
+    @Override
     public boolean isCustom() {
         return item.hasItemMeta();
     }
